@@ -4,6 +4,7 @@ import {
   loadState,
   login,
   logout,
+  postTransaction,
   summarizeTransactions,
   transfer,
 } from "./store.js";
@@ -28,6 +29,7 @@ function route() {
     dashboard: renderDashboard,
     transactions: renderTransactions,
     transfer: renderTransfer,
+    adjustment: renderAdjustment,
   }[hash] || renderDashboard;
   app.innerHTML = view();
   bindCommon();
@@ -46,6 +48,7 @@ function shell(active, body) {
             <a href="#/dashboard" class="${active === "dashboard" ? "active" : ""}">Dashboard</a>
             <a href="#/transactions" class="${active === "transactions" ? "active" : ""}">Transactions</a>
             <a href="#/transfer" class="${active === "transfer" ? "active" : ""}">Transfer</a>
+            <a href="#/adjustment" class="${active === "adjustment" ? "active" : ""}">Adjustment</a>
             <button type="button" class="btn subtle" id="logout">Sign out</button>
           `
               : `<span class="mono">demo / ledger123</span>`
@@ -155,6 +158,28 @@ function renderTransfer() {
   );
 }
 
+function renderAdjustment() {
+  return shell(
+    "adjustment",
+    `
+    <h1>Adjustment</h1>
+    <p class="lede">Post a manual credit or debit to the demo ledger.</p>
+    <form class="form" id="adjustment-form">
+      <fieldset class="adjustment-types">
+        <legend>Type</legend>
+        <label><input name="type" type="radio" value="credit" checked /> Credit</label>
+        <label><input name="type" type="radio" value="debit" /> Debit</label>
+      </fieldset>
+      <label>Amount<input name="amount" type="number" min="0.01" step="0.01" required /></label>
+      <label>Description<input name="label" maxlength="120" required /></label>
+      <label>Date<input name="date" type="date" /></label>
+      <p class="error" id="adjustment-error" role="alert" aria-live="polite"></p>
+      <button class="btn" type="submit">Post adjustment</button>
+    </form>
+  `,
+  );
+}
+
 function bindCommon() {
   document.getElementById("logout")?.addEventListener("click", () => {
     logout(state);
@@ -195,6 +220,23 @@ function bindCommon() {
     });
     if (!result.ok) {
       document.getElementById("transfer-error").textContent = result.error;
+      return;
+    }
+    state = loadState();
+    location.hash = "#/transactions";
+  });
+
+  document.getElementById("adjustment-form")?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const data = new FormData(e.target);
+    const amount = Number(data.get("amount"));
+    const result = postTransaction(state, {
+      amount: data.get("type") === "debit" ? -amount : amount,
+      label: String(data.get("label") || ""),
+      date: String(data.get("date") || "") || undefined,
+    });
+    if (!result.ok) {
+      document.getElementById("adjustment-error").textContent = result.error;
       return;
     }
     state = loadState();

@@ -2,10 +2,12 @@
 
 A compact operations ledger web app inspired by multi-page banking demos:
 
-- hash routing (`login`, `dashboard`, `transactions`, `transfer`)
+- hash routing (`login`, `dashboard`, `transactions`, `transfer`, `adjustment`)
 - form handling and validation messages
 - persistent local state (`localStorage`)
 - transaction filters and ledger summaries
+
+Use the Adjustment page to post a dated manual credit or debit through the same ledger transaction API.
 
 ## Status
 

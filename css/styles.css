@@ -92,6 +92,18 @@ th { color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-
   font-size: 0.95rem;
 }
 
+.adjustment-types {
+  display: flex;
+  gap: 1rem;
+  margin: 0;
+  padding: 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 0.35rem;
+}
+.adjustment-types legend { padding: 0 0.25rem; color: var(--muted); font-size: 0.85rem; font-weight: 600; }
+.adjustment-types label { display: flex; grid-template-columns: auto 1fr; align-items: center; gap: 0.4rem; color: var(--ink); }
+.adjustment-types input { margin: 0; }
+
 @media (max-width: 720px) {
   .stats { grid-template-columns: 1fr; }
   .filters { grid-template-columns: 1fr 1fr; }

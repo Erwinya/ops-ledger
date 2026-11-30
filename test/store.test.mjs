@@ -106,6 +106,27 @@ test("postTransaction credits and debits with balance updates", () => {
   assert.equal(currentUser(state).transactions[0].label, "Fee");
 });
 
+test("postTransaction records dated credit and debit adjustments", () => {
+  const state = freshState();
+  login(state, "demo", "ledger123");
+
+  const credit = postTransaction(state, {
+    amount: 25.5,
+    label: "Inventory correction",
+    date: "2026-09-12",
+  });
+  const debit = postTransaction(state, {
+    amount: -7.25,
+    label: "Bank fee correction",
+    date: "2026-09-13",
+  });
+
+  assert.equal(credit.transaction.type, "credit");
+  assert.equal(credit.transaction.date, "2026-09-12");
+  assert.equal(debit.transaction.type, "debit");
+  assert.equal(debit.transaction.date, "2026-09-13");
+});
+
 test("postTransaction rejects invalid entries", () => {
   const state = freshState();
   login(state, "demo", "ledger123");
