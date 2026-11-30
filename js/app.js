@@ -7,6 +7,7 @@ import {
   summarizeTransactions,
   transfer,
 } from "./store.js";
+import { escapeAttribute, escapeHtml } from "./view.js";
 
 const app = document.getElementById("app");
 let state = loadState();
@@ -82,7 +83,7 @@ function renderDashboard() {
   return shell(
     "dashboard",
     `
-    <h1>Welcome, ${user.name}</h1>
+    <h1>Welcome, ${escapeHtml(user.name)}</h1>
     <p class="lede">Account overview for local operations tracking.</p>
     <div class="stats">
       <div class="stat"><div class="label">Balance</div><div class="value">${money(user.balance)}</div></div>
@@ -101,8 +102,8 @@ function renderTransactions() {
     .map(
       (t) => `
       <tr>
-        <td class="mono">${t.date}</td>
-        <td>${t.label}</td>
+        <td class="mono">${escapeHtml(t.date)}</td>
+        <td>${escapeHtml(t.label)}</td>
         <td class="${t.type === "credit" ? "credit" : "debit"}">${money(t.amount)}</td>
       </tr>`,
     )
@@ -113,7 +114,7 @@ function renderTransactions() {
     <h1>Transactions</h1>
     <p class="lede">Newest activity first. Filter by text, type, or date.</p>
     <form class="filters" id="tx-filters">
-      <label>Search<input name="query" value="${txFilters.query}" placeholder="Vendor, remittance…" /></label>
+      <label>Search<input name="query" value="${escapeAttribute(txFilters.query)}" placeholder="Vendor, remittance…" /></label>
       <label>Type
         <select name="type">
           <option value="all"${txFilters.type === "all" ? " selected" : ""}>All</option>
@@ -121,8 +122,8 @@ function renderTransactions() {
           <option value="debit"${txFilters.type === "debit" ? " selected" : ""}>Debit</option>
         </select>
       </label>
-      <label>From<input name="from" type="date" value="${txFilters.from}" /></label>
-      <label>To<input name="to" type="date" value="${txFilters.to}" /></label>
+      <label>From<input name="from" type="date" value="${escapeAttribute(txFilters.from)}" /></label>
+      <label>To<input name="to" type="date" value="${escapeAttribute(txFilters.to)}" /></label>
       <button class="btn subtle" type="submit">Apply</button>
     </form>
     ${
