@@ -36,6 +36,51 @@ test("loadState returns defaults and recovers from corrupt JSON", () => {
   assert.equal(b.users.demo.name, "Demo Operator");
 });
 
+test("loadState validates and normalizes persisted state", () => {
+  globalThis.localStorage = memoryStorage();
+  localStorage.setItem(
+    "ops-ledger-v1",
+    JSON.stringify({
+      session: { username: "operator", name: "<stale>" },
+      users: {
+        operator: {
+          password: "secret",
+          name: "Operator",
+          balance: 12.345,
+          transactions: [
+            {
+              id: "valid",
+              date: "2026-09-10",
+              label: "Credit",
+              amount: 1.236,
+              type: "debit",
+              destination: "  AP-22  ",
+            },
+            { id: "zero", date: "2026-09-10", label: "Dust", amount: 0.001 },
+            { id: "bad-date", date: "2026-02-30", label: "Invalid", amount: 10 },
+          ],
+        },
+        broken: { password: "x" },
+      },
+    }),
+  );
+
+  const state = loadState();
+  assert.deepEqual(state.session, { username: "operator", name: "Operator" });
+  assert.equal(state.users.operator.balance, 12.35);
+  assert.equal(state.users.operator.transactions.length, 1);
+  assert.equal(state.users.operator.transactions[0].amount, 1.24);
+  assert.equal(state.users.operator.transactions[0].type, "credit");
+  assert.equal(state.users.operator.transactions[0].destination, "AP-22");
+  assert.equal(state.users.broken, undefined);
+});
+
+test("loadState falls back when persisted shape has no valid users", () => {
+  globalThis.localStorage = memoryStorage();
+  localStorage.setItem("ops-ledger-v1", JSON.stringify({ session: {}, users: [] }));
+  assert.equal(loadState().users.demo.name, "Demo Operator");
+});
+
 test("login logout and currentUser", () => {
   const state = freshState();
   assert.equal(login(state, "demo", "wrong").ok, false);
@@ -66,7 +111,10 @@ test("postTransaction rejects invalid entries", () => {
   login(state, "demo", "ledger123");
   const count = currentUser(state).transactions.length;
   assert.equal(postTransaction(state, { amount: 0, label: "x" }).ok, false);
+  assert.equal(postTransaction(state, { amount: 0.004, label: "dust" }).ok, false);
   assert.equal(postTransaction(state, { amount: 10, label: "  " }).ok, false);
+  assert.equal(postTransaction(state, { amount: 10, label: "x", date: "2026-02-30" }).ok, false);
+  assert.equal(postTransaction(state, { amount: 10, label: "x", date: "09/10/2026" }).ok, false);
   assert.equal(currentUser(state).transactions.length, count);
 });
 
@@ -78,6 +126,8 @@ test("transfer requires destination and sufficient funds", () => {
   const ok = transfer(state, { to: "AP-1", amount: 10, note: "Pay vendor" });
   assert.equal(ok.ok, true);
   assert.equal(currentUser(state).transactions[0].type, "debit");
+  assert.equal(currentUser(state).transactions[0].destination, "AP-1");
+  assert.equal(transfer(state, { to: "AP-1", amount: 0.004 }).ok, false);
 });
 
 test("filterTransactions supports text type and date range", () => {

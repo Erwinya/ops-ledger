@@ -23,11 +23,79 @@ function nextTxId() {
   return `tx-${Date.now()}-${txSeq}`;
 }
 
+function isRecord(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function isIsoDate(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.valueOf()) && date.toISOString().slice(0, 10) === value;
+}
+
+function normalizeState(value) {
+  if (!isRecord(value) || !isRecord(value.users)) return defaultState();
+
+  const users = {};
+  for (const [username, candidate] of Object.entries(value.users)) {
+    if (
+      !username ||
+      !isRecord(candidate) ||
+      typeof candidate.password !== "string" ||
+      typeof candidate.name !== "string" ||
+      !Number.isFinite(candidate.balance) ||
+      !Array.isArray(candidate.transactions)
+    ) {
+      continue;
+    }
+
+    const transactions = candidate.transactions.flatMap((tx) => {
+      if (
+        !isRecord(tx) ||
+        typeof tx.id !== "string" ||
+        typeof tx.label !== "string" ||
+        !Number.isFinite(tx.amount) ||
+        !isIsoDate(tx.date)
+      ) {
+        return [];
+      }
+      const amount = Number(tx.amount.toFixed(2));
+      if (amount === 0) return [];
+      const normalized = {
+        id: tx.id,
+        date: tx.date,
+        label: tx.label,
+        amount,
+        type: amount > 0 ? "credit" : "debit",
+      };
+      if (typeof tx.destination === "string" && tx.destination.trim()) {
+        normalized.destination = tx.destination.trim();
+      }
+      return [normalized];
+    });
+
+    users[username] = {
+      password: candidate.password,
+      name: candidate.name,
+      balance: Number(candidate.balance.toFixed(2)),
+      transactions,
+    };
+  }
+
+  if (Object.keys(users).length === 0) return defaultState();
+  const username = isRecord(value.session) ? value.session.username : null;
+  const session =
+    typeof username === "string" && users[username]
+      ? { username, name: users[username].name }
+      : null;
+  return { session, users };
+}
+
 export function loadState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return defaultState();
-    return JSON.parse(raw);
+    return normalizeState(JSON.parse(raw));
   } catch {
     return defaultState();
   }
@@ -61,17 +129,22 @@ export function currentUser(state) {
 export function postTransaction(state, { amount, label, date } = {}) {
   const user = currentUser(state);
   if (!user) return { ok: false, error: "Not signed in." };
-  if (!Number.isFinite(amount) || amount === 0) {
+  if (!Number.isFinite(amount)) {
     return { ok: false, error: "Enter a non-zero amount." };
   }
+  const signed = Number(amount.toFixed(2));
+  if (signed === 0) return { ok: false, error: "Enter a non-zero amount." };
   const description = String(label ?? "").trim();
   if (!description) {
     return { ok: false, error: "Description is required." };
   }
-  const signed = Number(amount.toFixed(2));
+  const transactionDate = date || new Date().toISOString().slice(0, 10);
+  if (!isIsoDate(transactionDate)) {
+    return { ok: false, error: "Enter a valid date." };
+  }
   const tx = {
     id: nextTxId(),
-    date: date || new Date().toISOString().slice(0, 10),
+    date: transactionDate,
     label: description,
     amount: signed,
     type: signed > 0 ? "credit" : "debit",
@@ -87,16 +160,23 @@ export function transfer(state, { to, amount, note }) {
   if (!destination) {
     return { ok: false, error: "Destination is required." };
   }
-  if (!Number.isFinite(amount) || amount <= 0) {
+  if (!Number.isFinite(amount)) {
     return { ok: false, error: "Enter a valid amount." };
   }
+  const roundedAmount = Number(amount.toFixed(2));
+  if (roundedAmount <= 0) return { ok: false, error: "Enter a valid amount." };
   const user = currentUser(state);
   if (!user) return { ok: false, error: "Not signed in." };
-  if (amount > user.balance) {
+  if (roundedAmount > user.balance) {
     return { ok: false, error: "Insufficient balance." };
   }
   const label = String(note ?? "").trim() || `Transfer to ${destination}`;
-  return postTransaction(state, { amount: -amount, label });
+  const result = postTransaction(state, { amount: -roundedAmount, label });
+  if (result.ok) {
+    result.transaction.destination = destination;
+    saveState(state);
+  }
+  return result;
 }
 
 export function filterTransactions(transactions, { query = "", type = "all", from = "", to = "" } = {}) {
