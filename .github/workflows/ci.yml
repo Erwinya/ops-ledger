@@ -16,13 +16,16 @@ jobs:
       - name: Syntax check
         run: |
           node --check js/store.js
+          node --check js/view.js
           node --check js/app.js
       - name: Unit tests
-        run: node --test test/store.test.mjs
+        run: node --test test/*.mjs
       - name: Required files
         run: |
           test -f index.html
           test -f css/styles.css
           test -f js/store.js
+          test -f js/view.js
           test -f js/app.js
           test -f test/store.test.mjs
+          test -f test/view.test.mjs

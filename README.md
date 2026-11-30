@@ -33,8 +33,9 @@ Demo state persists in `localStorage` under the key `ops-ledger-v1` (clear it to
 
 ```powershell
 node --check js/store.js
+node --check js/view.js
 node --check js/app.js
-node --test test/store.test.mjs
+node --test test/*.mjs
 ```
 
 ## Module
