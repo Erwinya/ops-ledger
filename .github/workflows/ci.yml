@@ -18,6 +18,18 @@ jobs:
           node --check js/store.js
           node --check js/view.js
           node --check js/app.js
+      - name: Limit constants
+        run: |
+          node --input-type=module -e "
+          import {
+            MAX_AMOUNT,
+            MAX_DESTINATION_LENGTH,
+            MAX_LABEL_LENGTH,
+          } from './js/store.js';
+          if (MAX_LABEL_LENGTH !== 120) throw new Error('MAX_LABEL_LENGTH');
+          if (MAX_DESTINATION_LENGTH !== 64) throw new Error('MAX_DESTINATION_LENGTH');
+          if (MAX_AMOUNT !== 1_000_000) throw new Error('MAX_AMOUNT');
+          "
       - name: Unit tests
         run: node --test test/*.mjs
       - name: Required files
@@ -29,3 +41,5 @@ jobs:
           test -f js/app.js
           test -f test/store.test.mjs
           test -f test/view.test.mjs
+          grep -q MAX_LABEL_LENGTH README.md
+          grep -q MAX_AMOUNT README.md

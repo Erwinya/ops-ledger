@@ -9,6 +9,16 @@ A compact operations ledger web app inspired by multi-page banking demos:
 
 Use the Adjustment page to post a dated manual credit or debit through the same ledger transaction API.
 
+## Limits
+
+Store helpers enforce the same caps as the forms:
+
+- description / note: at most `120` characters (`MAX_LABEL_LENGTH`)
+- transfer destination: at most `64` characters (`MAX_DESTINATION_LENGTH`)
+- absolute amount and resulting balance: at most `1,000,000` (`MAX_AMOUNT`)
+
+Persisted rows outside those bounds are dropped on load. Invalid filter dates are ignored instead of narrowing the list.
+
 ## Status
 
 Browser demo with store helpers, filters, unit tests, and CI. No CLI or server.
@@ -42,6 +52,8 @@ node --test test/*.mjs
 
 ```js
 import {
+  MAX_AMOUNT,
+  MAX_LABEL_LENGTH,
   loadState,
   login,
   postTransaction,
@@ -59,6 +71,7 @@ const rows = filterTransactions(currentUser(state).transactions, {
   query: "adjust",
 });
 const summary = summarizeTransactions(rows);
+console.log({ MAX_AMOUNT, MAX_LABEL_LENGTH, summary });
 ```
 
 ## License
