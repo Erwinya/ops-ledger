@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  MAX_AMOUNT,
+  MAX_DESTINATION_LENGTH,
+  MAX_LABEL_LENGTH,
   currentUser,
   filterTransactions,
   loadState,
@@ -81,6 +84,54 @@ test("loadState falls back when persisted shape has no valid users", () => {
   assert.equal(loadState().users.demo.name, "Demo Operator");
 });
 
+test("loadState drops oversized labels amounts and destinations", () => {
+  globalThis.localStorage = memoryStorage();
+  localStorage.setItem(
+    "ops-ledger-v1",
+    JSON.stringify({
+      session: null,
+      users: {
+        operator: {
+          password: "secret",
+          name: "Operator",
+          balance: 100,
+          transactions: [
+            {
+              id: "ok",
+              date: "2026-09-10",
+              label: "Within limits",
+              amount: 12.5,
+            },
+            {
+              id: "long-label",
+              date: "2026-09-10",
+              label: "x".repeat(MAX_LABEL_LENGTH + 1),
+              amount: 5,
+            },
+            {
+              id: "huge-amount",
+              date: "2026-09-10",
+              label: "Too large",
+              amount: MAX_AMOUNT + 1,
+            },
+            {
+              id: "long-dest",
+              date: "2026-09-10",
+              label: "Transfer",
+              amount: -5,
+              destination: "D".repeat(MAX_DESTINATION_LENGTH + 1),
+            },
+          ],
+        },
+      },
+    }),
+  );
+
+  const state = loadState();
+  assert.equal(state.users.operator.transactions.length, 1);
+  assert.equal(state.users.operator.transactions[0].id, "ok");
+});
+
 test("login logout and currentUser", () => {
   const state = freshState();
   assert.equal(login(state, "demo", "wrong").ok, false);
@@ -88,6 +139,12 @@ test("login logout and currentUser", () => {
   assert.equal(currentUser(state).name, "Demo Operator");
   logout(state);
   assert.equal(currentUser(state), null);
+});
+
+test("login trims username before lookup", () => {
+  const state = freshState();
+  assert.equal(login(state, "  demo  ", "ledger123").ok, true);
+  assert.equal(state.session.username, "demo");
 });
 
 test("postTransaction credits and debits with balance updates", () => {
@@ -139,6 +196,28 @@ test("postTransaction rejects invalid entries", () => {
   assert.equal(currentUser(state).transactions.length, count);
 });
 
+test("postTransaction rejects oversized labels and amounts", () => {
+  const state = freshState();
+  login(state, "demo", "ledger123");
+  const count = currentUser(state).transactions.length;
+
+  const longLabel = postTransaction(state, {
+    amount: 10,
+    label: "L".repeat(MAX_LABEL_LENGTH + 1),
+  });
+  assert.equal(longLabel.ok, false);
+  assert.match(longLabel.error, /at most 120/);
+
+  const hugeAmount = postTransaction(state, {
+    amount: MAX_AMOUNT + 0.01,
+    label: "Cap",
+  });
+  assert.equal(hugeAmount.ok, false);
+  assert.match(hugeAmount.error, /at most/);
+
+  assert.equal(currentUser(state).transactions.length, count);
+});
+
 test("transfer requires destination and sufficient funds", () => {
   const state = freshState();
   login(state, "demo", "ledger123");
@@ -151,6 +230,25 @@ test("transfer requires destination and sufficient funds", () => {
   assert.equal(transfer(state, { to: "AP-1", amount: 0.004 }).ok, false);
 });
 
+test("transfer rejects oversized destination and note", () => {
+  const state = freshState();
+  login(state, "demo", "ledger123");
+  const longDest = transfer(state, {
+    to: "D".repeat(MAX_DESTINATION_LENGTH + 1),
+    amount: 10,
+  });
+  assert.equal(longDest.ok, false);
+  assert.match(longDest.error, /Destination must be at most/);
+
+  const longNote = transfer(state, {
+    to: "AP-1",
+    amount: 10,
+    note: "N".repeat(MAX_LABEL_LENGTH + 1),
+  });
+  assert.equal(longNote.ok, false);
+  assert.match(longNote.error, /Note must be at most/);
+});
+
 test("filterTransactions supports text type and date range", () => {
   const txs = [
     { date: "2026-08-01", label: "Opening balance", type: "credit", amount: 1 },
@@ -161,6 +259,15 @@ test("filterTransactions supports text type and date range", () => {
   assert.equal(filterTransactions(txs, { type: "credit" }).length, 2);
   assert.equal(filterTransactions(txs, { from: "2026-08-03", to: "2026-08-04" }).length, 1);
   assert.equal(filterTransactions(txs, { query: "client", type: "credit" }).length, 1);
+});
+
+test("filterTransactions ignores invalid date bounds", () => {
+  const txs = [
+    { date: "2026-08-01", label: "Opening balance", type: "credit", amount: 1 },
+    { date: "2026-08-03", label: "Vendor payment", type: "debit", amount: -1 },
+  ];
+  assert.equal(filterTransactions(txs, { from: "08/01/2026", to: "not-a-date" }).length, 2);
+  assert.equal(filterTransactions(txs, { from: "2026-02-30" }).length, 2);
 });
 
 test("summarizeTransactions counts credits and debits", () => {
