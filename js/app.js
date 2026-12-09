@@ -148,9 +148,9 @@ function renderTransfer() {
     <h1>Transfer</h1>
     <p class="lede">Record an outbound transfer against the demo balance.</p>
     <form class="form" id="transfer-form">
-      <label>Destination<input name="to" placeholder="Ops-AP-8841" required /></label>
-      <label>Amount<input name="amount" type="number" min="0.01" step="0.01" required /></label>
-      <label>Note<input name="note" placeholder="Optional memo" /></label>
+      <label>Destination<input name="to" placeholder="Ops-AP-8841" maxlength="64" required /></label>
+      <label>Amount<input name="amount" type="number" min="0.01" max="1000000" step="0.01" required /></label>
+      <label>Note<input name="note" placeholder="Optional memo" maxlength="120" /></label>
       <p class="error" id="transfer-error" role="alert" aria-live="polite"></p>
       <button class="btn" type="submit">Submit transfer</button>
     </form>
@@ -170,7 +170,7 @@ function renderAdjustment() {
         <label><input name="type" type="radio" value="credit" checked /> Credit</label>
         <label><input name="type" type="radio" value="debit" /> Debit</label>
       </fieldset>
-      <label>Amount<input name="amount" type="number" min="0.01" step="0.01" required /></label>
+      <label>Amount<input name="amount" type="number" min="0.01" max="1000000" step="0.01" required /></label>
       <label>Description<input name="label" maxlength="120" required /></label>
       <label>Date<input name="date" type="date" /></label>
       <p class="error" id="adjustment-error" role="alert" aria-live="polite"></p>
