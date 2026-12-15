@@ -6,6 +6,8 @@ A compact operations ledger web app inspired by multi-page banking demos:
 - form handling and validation messages
 - persistent local state (`localStorage`)
 - transaction filters and ledger summaries
+- CSV export / hardened import helpers
+- idempotent posting via `clientRequestId`
 
 Use the Adjustment page to post a dated manual credit or debit through the same ledger transaction API.
 
@@ -14,14 +16,22 @@ Use the Adjustment page to post a dated manual credit or debit through the same 
 Store helpers enforce the same caps as the forms:
 
 - description / note: at most `120` characters (`MAX_LABEL_LENGTH`)
-- transfer destination: at most `64` characters (`MAX_DESTINATION_LENGTH`)
+- transfer destination / `clientRequestId`: at most `64` characters (`MAX_DESTINATION_LENGTH`)
 - absolute amount and resulting balance: at most `1,000,000` (`MAX_AMOUNT`)
 
 Persisted rows outside those bounds are dropped on load. Invalid filter dates are ignored instead of narrowing the list.
 
+## CSV and idempotency
+
+- `exportTransactionsCsv(rows)` writes `date,label,amount,type,destination` with quote escaping.
+- `parseImportCsv(text)` accepts an optional header and skips invalid dates, empty/overlong labels, and out-of-range amounts.
+- `importTransactionsFromCsv(state, text)` posts valid rows for the signed-in user and reports skipped lines.
+- `postTransaction(..., { clientRequestId })` returns the existing row when the same id is reused (no double post).
+- `balanceSummary(rows, balance)` adds `net`, `opening`, and `balance` on top of credit/debit totals.
+
 ## Status
 
-Browser demo with store helpers, filters, unit tests, and CI. No CLI or server.
+Browser demo with store helpers, filters, CSV helpers, unit tests, and CI. No CLI or server.
 
 Demo credentials: `demo` / `ledger123`
 
@@ -54,6 +64,9 @@ node --test test/*.mjs
 import {
   MAX_AMOUNT,
   MAX_LABEL_LENGTH,
+  balanceSummary,
+  exportTransactionsCsv,
+  importTransactionsFromCsv,
   loadState,
   login,
   postTransaction,
@@ -65,13 +78,19 @@ import {
 
 const state = loadState();
 login(state, "demo", "ledger123");
-postTransaction(state, { amount: 50, label: "Adjustment" });
+postTransaction(state, {
+  amount: 50,
+  label: "Adjustment",
+  clientRequestId: "adj-001",
+});
 const rows = filterTransactions(currentUser(state).transactions, {
   type: "credit",
   query: "adjust",
 });
-const summary = summarizeTransactions(rows);
-console.log({ MAX_AMOUNT, MAX_LABEL_LENGTH, summary });
+const summary = balanceSummary(rows, currentUser(state).balance);
+const csv = exportTransactionsCsv(rows);
+importTransactionsFromCsv(state, "date,label,amount\n2026-09-10,CSV credit,10");
+console.log({ MAX_AMOUNT, MAX_LABEL_LENGTH, summary, csv });
 ```
 
 ## License

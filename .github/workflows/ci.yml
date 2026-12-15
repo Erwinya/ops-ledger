@@ -30,6 +30,34 @@ jobs:
           if (MAX_DESTINATION_LENGTH !== 64) throw new Error('MAX_DESTINATION_LENGTH');
           if (MAX_AMOUNT !== 1_000_000) throw new Error('MAX_AMOUNT');
           "
+      - name: CSV and idempotency exports
+        run: |
+          node --input-type=module -e "
+          import {
+            balanceSummary,
+            exportTransactionsCsv,
+            importTransactionsFromCsv,
+            parseImportCsv,
+            postTransaction,
+          } from './js/store.js';
+          if (typeof balanceSummary !== 'function') throw new Error('balanceSummary');
+          if (typeof exportTransactionsCsv !== 'function') throw new Error('exportTransactionsCsv');
+          if (typeof importTransactionsFromCsv !== 'function') throw new Error('importTransactionsFromCsv');
+          if (typeof parseImportCsv !== 'function') throw new Error('parseImportCsv');
+          if (typeof postTransaction !== 'function') throw new Error('postTransaction');
+          const parsed = parseImportCsv('date,label,amount\n2026-09-10,Ok,1\nbad,x,1');
+          if (parsed.rows.length !== 1 || parsed.skipped.length !== 1) {
+            throw new Error('parseImportCsv shape');
+          }
+          const csv = exportTransactionsCsv([
+            { date: '2026-09-10', label: 'Ok', amount: 1, type: 'credit' },
+          ]);
+          if (!csv.includes('date,label,amount,type,destination')) {
+            throw new Error('exportTransactionsCsv');
+          }
+          const summary = balanceSummary([{ type: 'credit', amount: 5 }], 10);
+          if (summary.net !== 5 || summary.opening !== 5) throw new Error('balanceSummary');
+          "
       - name: Unit tests
         run: node --test test/*.mjs
       - name: Required files
@@ -43,3 +71,6 @@ jobs:
           test -f test/view.test.mjs
           grep -q MAX_LABEL_LENGTH README.md
           grep -q MAX_AMOUNT README.md
+          grep -q exportTransactionsCsv README.md
+          grep -q clientRequestId README.md
+          grep -q balanceSummary README.md
