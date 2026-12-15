@@ -4,11 +4,15 @@ import {
   MAX_AMOUNT,
   MAX_DESTINATION_LENGTH,
   MAX_LABEL_LENGTH,
+  balanceSummary,
   currentUser,
+  exportTransactionsCsv,
   filterTransactions,
+  importTransactionsFromCsv,
   loadState,
   login,
   logout,
+  parseImportCsv,
   postTransaction,
   summarizeTransactions,
   transfer,
@@ -281,4 +285,151 @@ test("summarizeTransactions counts credits and debits", () => {
   assert.equal(summary.creditTotal, 12);
   assert.equal(summary.debitTotal, 4);
   assert.equal(summary.count, 3);
+});
+
+test("postTransaction is idempotent for the same clientRequestId", () => {
+  const state = freshState();
+  login(state, "demo", "ledger123");
+  const before = currentUser(state).balance;
+  const count = currentUser(state).transactions.length;
+
+  const first = postTransaction(state, {
+    amount: 15,
+    label: "Retryable credit",
+    clientRequestId: "req-abc-1",
+  });
+  const second = postTransaction(state, {
+    amount: 99,
+    label: "Should not post again",
+    clientRequestId: "req-abc-1",
+  });
+
+  assert.equal(first.ok, true);
+  assert.equal(first.idempotent, undefined);
+  assert.equal(second.ok, true);
+  assert.equal(second.idempotent, true);
+  assert.equal(second.transaction.id, first.transaction.id);
+  assert.equal(currentUser(state).transactions.length, count + 1);
+  assert.equal(currentUser(state).balance, Number((before + 15).toFixed(2)));
+});
+
+test("postTransaction rejects oversized clientRequestId", () => {
+  const state = freshState();
+  login(state, "demo", "ledger123");
+  const result = postTransaction(state, {
+    amount: 5,
+    label: "x",
+    clientRequestId: "R".repeat(MAX_DESTINATION_LENGTH + 1),
+  });
+  assert.equal(result.ok, false);
+  assert.match(result.error, /clientRequestId must be at most/);
+});
+
+test("loadState preserves clientRequestId and drops oversized ones", () => {
+  globalThis.localStorage = memoryStorage();
+  localStorage.setItem(
+    "ops-ledger-v1",
+    JSON.stringify({
+      session: null,
+      users: {
+        operator: {
+          password: "secret",
+          name: "Operator",
+          balance: 50,
+          transactions: [
+            {
+              id: "kept",
+              date: "2026-09-10",
+              label: "Kept",
+              amount: 5,
+              clientRequestId: "req-keep",
+            },
+            {
+              id: "drop",
+              date: "2026-09-10",
+              label: "Drop",
+              amount: 5,
+              clientRequestId: "R".repeat(MAX_DESTINATION_LENGTH + 1),
+            },
+          ],
+        },
+      },
+    }),
+  );
+
+  const state = loadState();
+  assert.equal(state.users.operator.transactions.length, 1);
+  assert.equal(state.users.operator.transactions[0].clientRequestId, "req-keep");
+});
+
+test("balanceSummary reports net opening and current balance", () => {
+  const txs = [
+    { type: "credit", amount: 100 },
+    { type: "debit", amount: -25.5 },
+  ];
+  const summary = balanceSummary(txs, 200);
+  assert.equal(summary.net, 74.5);
+  assert.equal(summary.opening, 125.5);
+  assert.equal(summary.balance, 200);
+  assert.equal(summary.credits, 1);
+  assert.equal(summary.debits, 1);
+});
+
+test("exportTransactionsCsv serializes rows and escapes quotes", () => {
+  const csv = exportTransactionsCsv([
+    {
+      date: "2026-09-10",
+      label: 'Vendor "A"',
+      amount: -12.5,
+      type: "debit",
+      destination: "AP-9",
+    },
+  ]);
+  assert.match(csv, /^date,label,amount,type,destination\n/);
+  assert.match(csv, /"Vendor ""A"""/);
+  assert.match(csv, /-12\.50/);
+  assert.match(csv, /AP-9/);
+});
+
+test("parseImportCsv skips invalid rows and keeps valid ones", () => {
+  const csv = [
+    "date,label,amount",
+    "2026-09-10,Valid credit,25.50",
+    "2026-02-30,Bad date,10",
+    "2026-09-11,,15",
+    "2026-09-12,Zero,0",
+    "2026-09-13,Huge," + (MAX_AMOUNT + 1),
+    '2026-09-14,"Quoted, label",-3.25',
+  ].join("\n");
+
+  const parsed = parseImportCsv(csv);
+  assert.equal(parsed.ok, true);
+  assert.equal(parsed.rows.length, 2);
+  assert.equal(parsed.rows[0].label, "Valid credit");
+  assert.equal(parsed.rows[0].amount, 25.5);
+  assert.equal(parsed.rows[1].label, "Quoted, label");
+  assert.equal(parsed.rows[1].amount, -3.25);
+  assert.equal(parsed.skipped.length, 4);
+});
+
+test("importTransactionsFromCsv posts valid rows for signed-in user", () => {
+  const state = freshState();
+  assert.equal(importTransactionsFromCsv(state, "date,label,amount\n2026-09-10,X,1").ok, false);
+
+  login(state, "demo", "ledger123");
+  const before = currentUser(state).balance;
+  const result = importTransactionsFromCsv(
+    state,
+    [
+      "date,label,amount",
+      "2026-09-10,CSV credit,40",
+      "not-a-date,Skip me,5",
+      "2026-09-11,CSV debit,-10",
+    ].join("\n"),
+  );
+
+  assert.equal(result.ok, true);
+  assert.equal(result.imported.length, 2);
+  assert.equal(result.skipped.length, 1);
+  assert.equal(currentUser(state).balance, Number((before + 30).toFixed(2)));
 });
