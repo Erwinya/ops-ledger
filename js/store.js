@@ -79,6 +79,11 @@ function normalizeState(value) {
         if (destination.length > MAX_DESTINATION_LENGTH) return [];
         normalized.destination = destination;
       }
+      if (typeof tx.clientRequestId === "string" && tx.clientRequestId.trim()) {
+        const clientRequestId = tx.clientRequestId.trim();
+        if (clientRequestId.length > MAX_DESTINATION_LENGTH) return [];
+        normalized.clientRequestId = clientRequestId;
+      }
       return [normalized];
     });
 
@@ -135,9 +140,25 @@ export function currentUser(state) {
 }
 
 /** Post a signed amount (positive = credit, negative = debit). */
-export function postTransaction(state, { amount, label, date } = {}) {
+export function postTransaction(state, { amount, label, date, clientRequestId } = {}) {
   const user = currentUser(state);
   if (!user) return { ok: false, error: "Not signed in." };
+
+  const requestId =
+    typeof clientRequestId === "string" ? clientRequestId.trim() : "";
+  if (requestId) {
+    if (requestId.length > MAX_DESTINATION_LENGTH) {
+      return {
+        ok: false,
+        error: `clientRequestId must be at most ${MAX_DESTINATION_LENGTH} characters.`,
+      };
+    }
+    const existing = user.transactions.find((tx) => tx.clientRequestId === requestId);
+    if (existing) {
+      return { ok: true, transaction: existing, idempotent: true };
+    }
+  }
+
   if (!Number.isFinite(amount)) {
     return { ok: false, error: "Enter a non-zero amount." };
   }
@@ -168,6 +189,7 @@ export function postTransaction(state, { amount, label, date } = {}) {
     amount: signed,
     type: signed > 0 ? "credit" : "debit",
   };
+  if (requestId) tx.clientRequestId = requestId;
   user.transactions = [tx, ...user.transactions];
   user.balance = nextBalance;
   saveState(state);
@@ -238,4 +260,149 @@ export function summarizeTransactions(transactions) {
     }
   }
   return { credits, debits, creditTotal, debitTotal, count: credits + debits };
+}
+
+/** Opening / net / current balance from a transaction list. */
+export function balanceSummary(transactions, currentBalance) {
+  const base = summarizeTransactions(transactions);
+  let net = 0;
+  for (const tx of transactions || []) {
+    if (Number.isFinite(tx.amount)) net += tx.amount;
+  }
+  net = Number(net.toFixed(2));
+  const balance = Number(Number(currentBalance ?? 0).toFixed(2));
+  const opening = Number((balance - net).toFixed(2));
+  return { ...base, net, opening, balance };
+}
+
+function csvEscape(value) {
+  const text = String(value ?? "");
+  if (/[",\n\r]/.test(text)) {
+    return `"${text.replace(/"/g, '""')}"`;
+  }
+  return text;
+}
+
+function splitCsvLine(line) {
+  const fields = [];
+  let current = "";
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (line[i + 1] === '"') {
+          current += '"';
+          i += 1;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        current += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ",") {
+      fields.push(current);
+      current = "";
+    } else {
+      current += ch;
+    }
+  }
+  fields.push(current);
+  return fields;
+}
+
+/** Serialize transactions to a CSV string (date,label,amount,type,destination). */
+export function exportTransactionsCsv(transactions) {
+  const header = "date,label,amount,type,destination";
+  const lines = (transactions || []).map((tx) =>
+    [
+      csvEscape(tx.date),
+      csvEscape(tx.label),
+      csvEscape(Number(tx.amount).toFixed(2)),
+      csvEscape(tx.type || (tx.amount > 0 ? "credit" : "debit")),
+      csvEscape(tx.destination || ""),
+    ].join(","),
+  );
+  return [header, ...lines].join("\n");
+}
+
+/**
+ * Parse CSV import text. Invalid rows are skipped with reasons.
+ * Expected columns: date,label,amount (header optional).
+ */
+export function parseImportCsv(text) {
+  const raw = String(text ?? "")
+    .replace(/^\uFEFF/, "")
+    .trim();
+  if (!raw) return { ok: true, rows: [], skipped: [] };
+
+  const lines = raw.split(/\r?\n/).filter((line) => line.trim().length > 0);
+  const first = splitCsvLine(lines[0]).map((field) => field.trim().toLowerCase());
+  const hasHeader =
+    first.includes("date") && first.includes("label") && first.includes("amount");
+
+  let dateIdx = 0;
+  let labelIdx = 1;
+  let amountIdx = 2;
+  let start = 0;
+  if (hasHeader) {
+    dateIdx = first.indexOf("date");
+    labelIdx = first.indexOf("label");
+    amountIdx = first.indexOf("amount");
+    start = 1;
+  }
+
+  const rows = [];
+  const skipped = [];
+  for (let i = start; i < lines.length; i += 1) {
+    const fields = splitCsvLine(lines[i]);
+    const date = String(fields[dateIdx] ?? "").trim();
+    const label = String(fields[labelIdx] ?? "").trim();
+    const amount = Number(String(fields[amountIdx] ?? "").trim());
+    const line = i + 1;
+
+    if (!isIsoDate(date)) {
+      skipped.push({ line, reason: "invalid date" });
+      continue;
+    }
+    if (!label || label.length > MAX_LABEL_LENGTH) {
+      skipped.push({ line, reason: "invalid label" });
+      continue;
+    }
+    if (!Number.isFinite(amount)) {
+      skipped.push({ line, reason: "invalid amount" });
+      continue;
+    }
+    const signed = Number(amount.toFixed(2));
+    if (signed === 0 || Math.abs(signed) > MAX_AMOUNT) {
+      skipped.push({ line, reason: "amount out of range" });
+      continue;
+    }
+    rows.push({ date, label, amount: signed });
+  }
+
+  return { ok: true, rows, skipped };
+}
+
+/** Import validated CSV rows into the signed-in user's ledger. */
+export function importTransactionsFromCsv(state, text) {
+  const user = currentUser(state);
+  if (!user) return { ok: false, error: "Not signed in." };
+
+  const parsed = parseImportCsv(text);
+  const imported = [];
+  const skipped = [...parsed.skipped];
+
+  for (const row of parsed.rows) {
+    const result = postTransaction(state, row);
+    if (result.ok) {
+      imported.push(result.transaction);
+    } else {
+      skipped.push({ line: null, reason: result.error, row });
+    }
+  }
+
+  return { ok: true, imported, skipped };
 }
