@@ -9,6 +9,7 @@ import {
   currentUser,
   exportTransactionsCsv,
   filterTransactions,
+  groupTransactionsByMonth,
   importTransactionsFromCsv,
   loadState,
   login,
@@ -306,6 +307,21 @@ test("sortTransactions orders by date and amount without mutating input", () => 
     ["A", "C", "B"],
   );
   assert.equal(txs[0].label, "C");
+});
+
+test("groupTransactionsByMonth rolls up credits and debits", () => {
+  const groups = groupTransactionsByMonth([
+    { date: "2026-08-01", amount: 100, type: "credit" },
+    { date: "2026-08-15", amount: -40, type: "debit" },
+    { date: "2026-09-02", amount: 10, type: "credit" },
+  ]);
+  assert.equal(groups.length, 2);
+  assert.equal(groups[0].month, "2026-08");
+  assert.equal(groups[0].creditTotal, 100);
+  assert.equal(groups[0].debitTotal, 40);
+  assert.equal(groups[0].net, 60);
+  assert.equal(groups[1].month, "2026-09");
+  assert.equal(groups[1].count, 1);
 });
 
 test("summarizeTransactions counts credits and debits", () => {
