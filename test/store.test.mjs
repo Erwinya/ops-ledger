@@ -276,6 +276,18 @@ test("filterTransactions ignores invalid date bounds", () => {
   assert.equal(filterTransactions(txs, { from: "2026-02-30" }).length, 2);
 });
 
+test("filterTransactions matches allowlisted category and ignores invalid ones", () => {
+  const txs = [
+    { date: "2026-08-01", label: "Vendor payment", type: "debit", amount: -1, category: "vendor" },
+    { date: "2026-08-02", label: "Client remittance", type: "credit", amount: 2, category: "client" },
+    { date: "2026-08-03", label: "Uncategorized", type: "credit", amount: 3 },
+  ];
+  assert.equal(filterTransactions(txs, { category: "vendor" }).length, 1);
+  assert.equal(filterTransactions(txs, { category: "VENDOR" }).length, 1);
+  assert.equal(filterTransactions(txs, { category: "not-real" }).length, 3);
+  assert.equal(filterTransactions(txs, { category: "client", type: "credit" }).length, 1);
+});
+
 test("summarizeTransactions counts credits and debits", () => {
   const summary = summarizeTransactions([
     { type: "credit", amount: 10 },
