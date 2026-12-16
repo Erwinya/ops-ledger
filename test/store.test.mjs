@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  ALLOWED_CATEGORIES,
   MAX_AMOUNT,
   MAX_DESTINATION_LENGTH,
   MAX_LABEL_LENGTH,
@@ -12,6 +13,7 @@ import {
   loadState,
   login,
   logout,
+  normalizeCategory,
   parseImportCsv,
   postTransaction,
   summarizeTransactions,
@@ -285,6 +287,73 @@ test("summarizeTransactions counts credits and debits", () => {
   assert.equal(summary.creditTotal, 12);
   assert.equal(summary.debitTotal, 4);
   assert.equal(summary.count, 3);
+});
+
+test("normalizeCategory accepts allowlist values and rejects unknowns", () => {
+  assert.equal(normalizeCategory(""), "");
+  assert.equal(normalizeCategory("  Vendor "), "vendor");
+  assert.equal(normalizeCategory("unknown-cat"), null);
+  assert.ok(ALLOWED_CATEGORIES.includes("adjustment"));
+});
+
+test("postTransaction stores valid categories and rejects invalid ones", () => {
+  const state = freshState();
+  login(state, "demo", "ledger123");
+  const count = currentUser(state).transactions.length;
+
+  const ok = postTransaction(state, {
+    amount: 12,
+    label: "Ops fee",
+    category: "ops",
+  });
+  assert.equal(ok.ok, true);
+  assert.equal(ok.transaction.category, "ops");
+
+  const bad = postTransaction(state, {
+    amount: 12,
+    label: "Bad category",
+    category: "not-real",
+  });
+  assert.equal(bad.ok, false);
+  assert.match(bad.error, /valid category/);
+  assert.equal(currentUser(state).transactions.length, count + 1);
+});
+
+test("loadState keeps allowlisted categories and drops invalid ones", () => {
+  globalThis.localStorage = memoryStorage();
+  localStorage.setItem(
+    "ops-ledger-v1",
+    JSON.stringify({
+      session: null,
+      users: {
+        operator: {
+          password: "secret",
+          name: "Operator",
+          balance: 40,
+          transactions: [
+            {
+              id: "kept",
+              date: "2026-09-10",
+              label: "Vendor bill",
+              amount: -5,
+              category: "vendor",
+            },
+            {
+              id: "drop",
+              date: "2026-09-10",
+              label: "Mystery",
+              amount: 5,
+              category: "not-a-category",
+            },
+          ],
+        },
+      },
+    }),
+  );
+
+  const state = loadState();
+  assert.equal(state.users.operator.transactions.length, 1);
+  assert.equal(state.users.operator.transactions[0].category, "vendor");
 });
 
 test("postTransaction is idempotent for the same clientRequestId", () => {
