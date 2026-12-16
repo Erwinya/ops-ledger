@@ -16,6 +16,7 @@ import {
   normalizeCategory,
   parseImportCsv,
   postTransaction,
+  sortTransactions,
   summarizeTransactions,
   transfer,
 } from "../js/store.js";
@@ -286,6 +287,25 @@ test("filterTransactions matches allowlisted category and ignores invalid ones",
   assert.equal(filterTransactions(txs, { category: "VENDOR" }).length, 1);
   assert.equal(filterTransactions(txs, { category: "not-real" }).length, 3);
   assert.equal(filterTransactions(txs, { category: "client", type: "credit" }).length, 1);
+});
+
+test("sortTransactions orders by date and amount without mutating input", () => {
+  const txs = [
+    { date: "2026-08-03", label: "C", amount: 5 },
+    { date: "2026-08-01", label: "A", amount: 20 },
+    { date: "2026-08-02", label: "B", amount: -3 },
+  ];
+  const byDate = sortTransactions(txs, "date", "asc");
+  assert.deepEqual(
+    byDate.map((tx) => tx.label),
+    ["A", "B", "C"],
+  );
+  const byAmount = sortTransactions(txs, "amount", "desc");
+  assert.deepEqual(
+    byAmount.map((tx) => tx.label),
+    ["A", "C", "B"],
+  );
+  assert.equal(txs[0].label, "C");
 });
 
 test("summarizeTransactions counts credits and debits", () => {
