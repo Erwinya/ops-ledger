@@ -259,16 +259,22 @@ export function transfer(state, { to, amount, note }) {
   return result;
 }
 
-export function filterTransactions(transactions, { query = "", type = "all", from = "", to = "" } = {}) {
+export function filterTransactions(
+  transactions,
+  { query = "", type = "all", from = "", to = "", category = "" } = {},
+) {
   const q = String(query).trim().toLowerCase();
   const fromDate = isIsoDate(from) ? from : "";
   const toDate = isIsoDate(to) ? to : "";
+  const categoryFilter = normalizeCategory(category);
+  const matchCategory = categoryFilter === null ? "" : categoryFilter;
   return (transactions || []).filter((tx) => {
     if (type === "credit" || type === "debit") {
       if (tx.type !== type) return false;
     }
     if (fromDate && tx.date < fromDate) return false;
     if (toDate && tx.date > toDate) return false;
+    if (matchCategory && tx.category !== matchCategory) return false;
     if (q && !String(tx.label).toLowerCase().includes(q)) return false;
     return true;
   });
