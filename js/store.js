@@ -2,6 +2,22 @@ const STORAGE_KEY = "ops-ledger-v1";
 export const MAX_LABEL_LENGTH = 120;
 export const MAX_DESTINATION_LENGTH = 64;
 export const MAX_AMOUNT = 1_000_000;
+export const ALLOWED_CATEGORIES = Object.freeze([
+  "ops",
+  "payroll",
+  "vendor",
+  "client",
+  "transfer",
+  "adjustment",
+  "other",
+]);
+
+/** Return an allowlisted category, empty string when omitted, or null when invalid. */
+export function normalizeCategory(value) {
+  const raw = String(value ?? "").trim().toLowerCase();
+  if (!raw) return "";
+  return ALLOWED_CATEGORIES.includes(raw) ? raw : null;
+}
 
 const defaultState = () => ({
   session: null,
@@ -140,7 +156,10 @@ export function currentUser(state) {
 }
 
 /** Post a signed amount (positive = credit, negative = debit). */
-export function postTransaction(state, { amount, label, date, clientRequestId } = {}) {
+export function postTransaction(
+  state,
+  { amount, label, date, clientRequestId, category } = {},
+) {
   const user = currentUser(state);
   if (!user) return { ok: false, error: "Not signed in." };
 
@@ -178,6 +197,10 @@ export function postTransaction(state, { amount, label, date, clientRequestId } 
   if (!isIsoDate(transactionDate)) {
     return { ok: false, error: "Enter a valid date." };
   }
+  const normalizedCategory = normalizeCategory(category);
+  if (normalizedCategory === null) {
+    return { ok: false, error: "Enter a valid category." };
+  }
   const nextBalance = Number((user.balance + signed).toFixed(2));
   if (Math.abs(nextBalance) > MAX_AMOUNT) {
     return { ok: false, error: "Balance would exceed the allowed range." };
@@ -190,6 +213,7 @@ export function postTransaction(state, { amount, label, date, clientRequestId } 
     type: signed > 0 ? "credit" : "debit",
   };
   if (requestId) tx.clientRequestId = requestId;
+  if (normalizedCategory) tx.category = normalizedCategory;
   user.transactions = [tx, ...user.transactions];
   user.balance = nextBalance;
   saveState(state);
