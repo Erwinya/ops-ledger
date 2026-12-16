@@ -100,6 +100,11 @@ function normalizeState(value) {
         if (clientRequestId.length > MAX_DESTINATION_LENGTH) return [];
         normalized.clientRequestId = clientRequestId;
       }
+      if (Object.prototype.hasOwnProperty.call(tx, "category")) {
+        const category = normalizeCategory(tx.category);
+        if (category === null) return [];
+        if (category) normalized.category = category;
+      }
       return [normalized];
     });
 
