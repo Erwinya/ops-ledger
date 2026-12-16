@@ -324,6 +324,31 @@ export function balanceSummary(transactions, currentBalance) {
   return { ...base, net, opening, balance };
 }
 
+/** Group transactions into YYYY-MM buckets with credit/debit totals. */
+export function groupTransactionsByMonth(transactions) {
+  const buckets = new Map();
+  for (const tx of transactions || []) {
+    if (!tx || typeof tx.date !== "string" || tx.date.length < 7) continue;
+    const month = tx.date.slice(0, 7);
+    if (!/^\d{4}-\d{2}$/.test(month)) continue;
+    if (!buckets.has(month)) {
+      buckets.set(month, { month, credits: 0, debits: 0, creditTotal: 0, debitTotal: 0, count: 0, net: 0 });
+    }
+    const bucket = buckets.get(month);
+    const amount = Number.isFinite(tx.amount) ? tx.amount : 0;
+    bucket.count += 1;
+    bucket.net = Number((bucket.net + amount).toFixed(2));
+    if (amount >= 0) {
+      bucket.credits += 1;
+      bucket.creditTotal = Number((bucket.creditTotal + amount).toFixed(2));
+    } else {
+      bucket.debits += 1;
+      bucket.debitTotal = Number((bucket.debitTotal + Math.abs(amount)).toFixed(2));
+    }
+  }
+  return [...buckets.values()].sort((a, b) => (a.month < b.month ? -1 : 1));
+}
+
 function csvEscape(value) {
   const text = String(value ?? "");
   if (/[",\n\r]/.test(text)) {
