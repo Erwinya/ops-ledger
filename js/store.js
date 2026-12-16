@@ -280,6 +280,20 @@ export function filterTransactions(
   });
 }
 
+/**
+ * Sort a copy of transactions by date or amount.
+ * @param {"date"|"amount"} field
+ * @param {"asc"|"desc"} direction
+ */
+export function sortTransactions(transactions, field = "date", direction = "desc") {
+  const key = field === "amount" ? "amount" : "date";
+  const dir = direction === "asc" ? 1 : -1;
+  return [...(transactions || [])].sort((a, b) => {
+    if (a[key] === b[key]) return 0;
+    return a[key] > b[key] ? dir : -dir;
+  });
+}
+
 export function summarizeTransactions(transactions) {
   let credits = 0;
   let debits = 0;
