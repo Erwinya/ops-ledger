@@ -111,6 +111,12 @@ function normalizeState(value) {
         if (category === null) return [];
         if (category) normalized.category = category;
       }
+      if (typeof tx.reverses === "string" && tx.reverses.trim()) {
+        normalized.reverses = tx.reverses.trim();
+      }
+      if (typeof tx.reversedBy === "string" && tx.reversedBy.trim()) {
+        normalized.reversedBy = tx.reversedBy.trim();
+      }
       return [normalized];
     });
 
@@ -175,6 +181,33 @@ export function findTransactionById(transactionsOrState, id) {
     : currentUser(transactionsOrState)?.transactions;
   if (!Array.isArray(list)) return null;
   return list.find((tx) => tx && tx.id === target) || null;
+}
+
+/** Post an opposing entry that reverses an existing transaction. */
+export function reverseTransaction(state, transactionId) {
+  const user = currentUser(state);
+  if (!user) return { ok: false, error: "Not signed in." };
+  const original = findTransactionById(user.transactions, transactionId);
+  if (!original) return { ok: false, error: "Transaction not found." };
+  if (original.reversedBy) {
+    return { ok: false, error: "Transaction already reversed." };
+  }
+  if (original.reverses) {
+    return { ok: false, error: "Cannot reverse a reversal entry." };
+  }
+  const label = `Reversal of ${original.label}`.slice(0, MAX_LABEL_LENGTH);
+  const result = postTransaction(state, {
+    amount: -original.amount,
+    label,
+    category: original.category || "adjustment",
+    clientRequestId: `rev-${original.id}`.slice(0, MAX_DESTINATION_LENGTH),
+  });
+  if (result.ok && !result.idempotent) {
+    result.transaction.reverses = original.id;
+    original.reversedBy = result.transaction.id;
+    saveState(state);
+  }
+  return result;
 }
 
 /** Post a signed amount (positive = credit, negative = debit). */
