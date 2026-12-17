@@ -17,6 +17,7 @@ import {
   normalizeCategory,
   parseImportCsv,
   postTransaction,
+  reconcileLedgerBalance,
   sortTransactions,
   summarizeTransactions,
   transfer,
@@ -322,6 +323,21 @@ test("groupTransactionsByMonth rolls up credits and debits", () => {
   assert.equal(groups[0].net, 60);
   assert.equal(groups[1].month, "2026-09");
   assert.equal(groups[1].count, 1);
+});
+
+test("reconcileLedgerBalance detects matching and mismatched ledgers", () => {
+  const txs = [
+    { amount: 100 },
+    { amount: -25 },
+  ];
+  const ok = reconcileLedgerBalance(txs, 175, 100);
+  assert.equal(ok.ok, true);
+  assert.equal(ok.net, 75);
+  assert.equal(ok.delta, 0);
+
+  const bad = reconcileLedgerBalance(txs, 180, 100);
+  assert.equal(bad.ok, false);
+  assert.equal(bad.delta, 5);
 });
 
 test("summarizeTransactions counts credits and debits", () => {
