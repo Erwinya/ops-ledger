@@ -350,6 +350,32 @@ export function filterTransactions(
   });
 }
 
+export const MAX_PAGE_SIZE = 200;
+
+/**
+ * Slice transactions into a page window.
+ * Invalid page/pageSize values fall back to safe defaults.
+ */
+export function paginateTransactions(transactions, { page = 1, pageSize = 20 } = {}) {
+  const rows = Array.isArray(transactions) ? transactions : [];
+  const size =
+    Number.isFinite(pageSize) && pageSize > 0
+      ? Math.min(Math.floor(pageSize), MAX_PAGE_SIZE)
+      : 20;
+  const total = rows.length;
+  const totalPages = Math.max(1, Math.ceil(total / size) || 1);
+  const current =
+    Number.isFinite(page) && page > 0 ? Math.min(Math.floor(page), totalPages) : 1;
+  const start = (current - 1) * size;
+  return {
+    page: current,
+    pageSize: size,
+    total,
+    totalPages,
+    items: rows.slice(start, start + size),
+  };
+}
+
 /**
  * Sort a copy of transactions by date or amount.
  * @param {"date"|"amount"} field
