@@ -19,6 +19,16 @@ export function normalizeCategory(value) {
   return ALLOWED_CATEGORIES.includes(raw) ? raw : null;
 }
 
+/** Return allowlisted categories present on the given transactions, in allowlist order. */
+export function listUsedCategories(transactions) {
+  const seen = new Set();
+  for (const tx of transactions || []) {
+    const category = normalizeCategory(tx?.category);
+    if (category) seen.add(category);
+  }
+  return ALLOWED_CATEGORIES.filter((category) => seen.has(category));
+}
+
 /** Round a numeric amount to two decimal places; non-finite input yields NaN. */
 export function roundMoney(value) {
   if (!Number.isFinite(value)) return Number.NaN;
