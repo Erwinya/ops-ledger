@@ -19,6 +19,7 @@ import {
   parseImportCsv,
   postTransaction,
   reconcileLedgerBalance,
+  reverseTransaction,
   roundMoney,
   sortTransactions,
   summarizeTransactions,
@@ -400,6 +401,30 @@ test("findTransactionById looks up by id from list or signed-in state", () => {
   const firstId = currentUser(state).transactions[0].id;
   assert.equal(findTransactionById(state, firstId).id, firstId);
   assert.equal(findTransactionById(state, "nope"), null);
+});
+
+test("reverseTransaction posts an opposing entry and blocks double reverse", () => {
+  const state = freshState();
+  login(state, "demo", "ledger123");
+  const posted = postTransaction(state, {
+    amount: 40,
+    label: "Bonus",
+    category: "ops",
+  });
+  const before = currentUser(state).balance;
+  const reversed = reverseTransaction(state, posted.transaction.id);
+  assert.equal(reversed.ok, true);
+  assert.equal(reversed.transaction.reverses, posted.transaction.id);
+  assert.equal(posted.transaction.reversedBy, reversed.transaction.id);
+  assert.equal(currentUser(state).balance, roundMoney(before - 40));
+
+  const again = reverseTransaction(state, posted.transaction.id);
+  assert.equal(again.ok, false);
+  assert.match(again.error, /already reversed/);
+
+  const reverseAgain = reverseTransaction(state, reversed.transaction.id);
+  assert.equal(reverseAgain.ok, false);
+  assert.match(reverseAgain.error, /Cannot reverse a reversal/);
 });
 
 test("normalizeCategory accepts allowlist values and rejects unknowns", () => {
