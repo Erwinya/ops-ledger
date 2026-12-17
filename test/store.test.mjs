@@ -21,6 +21,7 @@ import {
   reconcileLedgerBalance,
   reverseTransaction,
   roundMoney,
+  runningBalances,
   sortTransactions,
   summarizeTransactions,
   transfer,
@@ -425,6 +426,25 @@ test("reverseTransaction posts an opposing entry and blocks double reverse", () 
   const reverseAgain = reverseTransaction(state, reversed.transaction.id);
   assert.equal(reverseAgain.ok, false);
   assert.match(reverseAgain.error, /Cannot reverse a reversal/);
+});
+
+test("runningBalances returns chronological balances without mutating input", () => {
+  const txs = [
+    { date: "2026-08-03", label: "C", amount: -5 },
+    { date: "2026-08-01", label: "A", amount: 100 },
+    { date: "2026-08-02", label: "B", amount: 20 },
+  ];
+  const rows = runningBalances(txs, 10);
+  assert.deepEqual(
+    rows.map((tx) => [tx.label, tx.runningBalance]),
+    [
+      ["A", 110],
+      ["B", 130],
+      ["C", 125],
+    ],
+  );
+  assert.equal(txs[0].label, "C");
+  assert.equal(txs[0].runningBalance, undefined);
 });
 
 test("normalizeCategory accepts allowlist values and rejects unknowns", () => {
