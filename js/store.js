@@ -319,8 +319,13 @@ export function filterTransactions(
   { query = "", type = "all", from = "", to = "", category = "" } = {},
 ) {
   const q = String(query).trim().toLowerCase();
-  const fromDate = isIsoDate(from) ? from : "";
-  const toDate = isIsoDate(to) ? to : "";
+  let fromDate = isIsoDate(from) ? from : "";
+  let toDate = isIsoDate(to) ? to : "";
+  if (fromDate && toDate && fromDate > toDate) {
+    const swapped = fromDate;
+    fromDate = toDate;
+    toDate = swapped;
+  }
   const categoryFilter = normalizeCategory(category);
   const matchCategory = categoryFilter === null ? "" : categoryFilter;
   return (transactions || []).filter((tx) => {
