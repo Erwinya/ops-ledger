@@ -9,6 +9,7 @@ A compact operations ledger web app inspired by multi-page banking demos:
 - CSV export / hardened import helpers
 - idempotent posting via `clientRequestId`
 - allowlisted categories, sort/rollup helpers, and balance reconciliation
+- reverse/find helpers, running balances, and category UI filters
 
 Use the Adjustment page to post a dated manual credit or debit through the same ledger transaction API.
 
@@ -34,15 +35,22 @@ Persisted rows outside those bounds are dropped on load. Invalid filter dates ar
 ## Categories, sort, rollup, reconcile
 
 - `normalizeCategory(value)` / `ALLOWED_CATEGORIES` validate optional category tags on posts.
+- `listUsedCategories(rows)` returns allowlisted categories present on rows, in allowlist order.
 - `filterTransactions(rows, { category })` keeps only matching allowlisted categories (invalid values are ignored).
+- Inverted `from` / `to` date filters are swapped instead of returning an empty list.
 - `sortTransactions(rows, field, direction)` sorts a copy by `date` or `amount`.
+- `runningBalances(rows, opening)` attaches chronological `runningBalance` values.
 - `groupTransactionsByMonth(rows)` returns monthly credit/debit rollups.
 - `reconcileLedgerBalance(rows, balance, opening?)` reports whether opening + net matches the stated balance.
+- `findTransactionById(rows|state, id)` looks up a row by id.
+- `reverseTransaction(state, id)` posts an opposing entry and links `reverses` / `reversedBy`.
+- `roundMoney(value)` centralizes two-decimal rounding for amounts and balances.
+- `formatMoney(value)` formats display currency in the UI layer.
 - `transfer(..., { date })` can post on an explicit ISO date and tags `category: "transfer"`.
 
 ## Status
 
-Browser demo with store helpers, filters, CSV helpers, rollups, unit tests, and CI. No CLI or server.
+Browser demo with store helpers, filters, CSV helpers, rollups, reverse/find tools, unit tests, and CI. No CLI or server.
 
 Demo credentials: `demo` / `ledger123`
 

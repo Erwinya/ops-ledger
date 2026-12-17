@@ -84,6 +84,32 @@ jobs:
           const check = reconcileLedgerBalance([{ amount: 10 }, { amount: -4 }], 106, 100);
           if (!check.ok || check.delta !== 0) throw new Error('reconcileLedgerBalance');
           "
+      - name: Reverse running balance and money helpers
+        run: |
+          node --input-type=module -e "
+          import {
+            findTransactionById,
+            listUsedCategories,
+            reverseTransaction,
+            roundMoney,
+            runningBalances,
+          } from './js/store.js';
+          import { formatMoney } from './js/view.js';
+          if (roundMoney(1.239) !== 1.24) throw new Error('roundMoney');
+          if (!formatMoney(12.5).includes('12.50')) throw new Error('formatMoney');
+          if (findTransactionById([{ id: 'a', label: 'A' }], 'a').label !== 'A') {
+            throw new Error('findTransactionById');
+          }
+          const run = runningBalances([
+            { date: '2026-08-02', amount: 5 },
+            { date: '2026-08-01', amount: 10 },
+          ], 0);
+          if (run[1].runningBalance !== 15) throw new Error('runningBalances');
+          if (listUsedCategories([{ category: 'vendor' }, { category: 'client' }])[0] !== 'vendor') {
+            throw new Error('listUsedCategories');
+          }
+          if (typeof reverseTransaction !== 'function') throw new Error('reverseTransaction');
+          "
       - name: Unit tests
         run: node --test test/*.mjs
       - name: Required files
@@ -104,3 +130,7 @@ jobs:
           grep -q sortTransactions README.md
           grep -q groupTransactionsByMonth README.md
           grep -q reconcileLedgerBalance README.md
+          grep -q reverseTransaction README.md
+          grep -q runningBalances README.md
+          grep -q formatMoney README.md
+          grep -q listUsedCategories README.md

@@ -1,4 +1,5 @@
 import {
+  ALLOWED_CATEGORIES,
   currentUser,
   filterTransactions,
   loadState,
@@ -8,11 +9,11 @@ import {
   summarizeTransactions,
   transfer,
 } from "./store.js";
-import { escapeAttribute, escapeHtml } from "./view.js";
+import { escapeAttribute, escapeHtml, formatMoney } from "./view.js";
 
 const app = document.getElementById("app");
 let state = loadState();
-let txFilters = { query: "", type: "all", from: "", to: "" };
+let txFilters = { query: "", type: "all", from: "", to: "", category: "" };
 
 function route() {
   const hash = location.hash.replace(/^#\/?/, "") || "dashboard";
@@ -61,7 +62,7 @@ function shell(active, body) {
 }
 
 function money(n) {
-  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(n);
+  return formatMoney(n);
 }
 
 function renderLogin() {
@@ -115,7 +116,7 @@ function renderTransactions() {
     "transactions",
     `
     <h1>Transactions</h1>
-    <p class="lede">Newest activity first. Filter by text, type, or date.</p>
+    <p class="lede">Newest activity first. Filter by text, type, category, or date.</p>
     <form class="filters" id="tx-filters">
       <label>Search<input name="query" value="${escapeAttribute(txFilters.query)}" placeholder="Vendor, remittance…" /></label>
       <label>Type
@@ -123,6 +124,17 @@ function renderTransactions() {
           <option value="all"${txFilters.type === "all" ? " selected" : ""}>All</option>
           <option value="credit"${txFilters.type === "credit" ? " selected" : ""}>Credit</option>
           <option value="debit"${txFilters.type === "debit" ? " selected" : ""}>Debit</option>
+        </select>
+      </label>
+      <label>Category
+        <select name="category">
+          <option value=""${txFilters.category === "" ? " selected" : ""}>All</option>
+          ${ALLOWED_CATEGORIES.map(
+            (category) =>
+              `<option value="${escapeAttribute(category)}"${
+                txFilters.category === category ? " selected" : ""
+              }>${escapeHtml(category)}</option>`,
+          ).join("")}
         </select>
       </label>
       <label>From<input name="from" type="date" value="${escapeAttribute(txFilters.from)}" /></label>
@@ -206,6 +218,7 @@ function bindCommon() {
       type: String(data.get("type") || "all"),
       from: String(data.get("from") || ""),
       to: String(data.get("to") || ""),
+      category: String(data.get("category") || ""),
     };
     route();
   });
