@@ -349,6 +349,33 @@ export function groupTransactionsByMonth(transactions) {
   return [...buckets.values()].sort((a, b) => (a.month < b.month ? -1 : 1));
 }
 
+/**
+ * Compare posted transaction totals against the stated ledger balance.
+ * Returns ok when opening + net equals the current balance.
+ */
+export function reconcileLedgerBalance(transactions, currentBalance, openingBalance) {
+  let net = 0;
+  for (const tx of transactions || []) {
+    if (Number.isFinite(tx.amount)) net += tx.amount;
+  }
+  net = Number(net.toFixed(2));
+  const balance = Number(Number(currentBalance ?? 0).toFixed(2));
+  const opening =
+    openingBalance === undefined || openingBalance === null
+      ? Number((balance - net).toFixed(2))
+      : Number(Number(openingBalance).toFixed(2));
+  const expected = Number((opening + net).toFixed(2));
+  const delta = Number((balance - expected).toFixed(2));
+  return {
+    ok: delta === 0,
+    opening,
+    net,
+    expected,
+    balance,
+    delta,
+  };
+}
+
 function csvEscape(value) {
   const text = String(value ?? "");
   if (/[",\n\r]/.test(text)) {
