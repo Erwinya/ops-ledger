@@ -306,6 +306,20 @@ test("filterTransactions ignores invalid date bounds", () => {
   assert.equal(filterTransactions(txs, { from: "2026-02-30" }).length, 2);
 });
 
+test("filterTransactions swaps inverted from/to date ranges", () => {
+  const txs = [
+    { date: "2026-08-01", label: "A", type: "credit", amount: 1 },
+    { date: "2026-08-03", label: "B", type: "debit", amount: -1 },
+    { date: "2026-08-05", label: "C", type: "credit", amount: 2 },
+  ];
+  const rows = filterTransactions(txs, { from: "2026-08-05", to: "2026-08-03" });
+  assert.equal(rows.length, 2);
+  assert.deepEqual(
+    rows.map((tx) => tx.label),
+    ["B", "C"],
+  );
+});
+
 test("filterTransactions matches allowlisted category and ignores invalid ones", () => {
   const txs = [
     { date: "2026-08-01", label: "Vendor payment", type: "debit", amount: -1, category: "vendor" },
