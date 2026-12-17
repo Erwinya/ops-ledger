@@ -9,6 +9,7 @@ import {
   currentUser,
   exportTransactionsCsv,
   filterTransactions,
+  findTransactionById,
   groupTransactionsByMonth,
   importTransactionsFromCsv,
   loadState,
@@ -383,6 +384,22 @@ test("roundMoney rounds to cents and rejects non-finite values", () => {
   assert.equal(roundMoney(-2.554), -2.55);
   assert.equal(Number.isNaN(roundMoney(Number.NaN)), true);
   assert.equal(Number.isNaN(roundMoney(Infinity)), true);
+});
+
+test("findTransactionById looks up by id from list or signed-in state", () => {
+  const txs = [
+    { id: "a", label: "A", amount: 1 },
+    { id: "b", label: "B", amount: 2 },
+  ];
+  assert.equal(findTransactionById(txs, "b").label, "B");
+  assert.equal(findTransactionById(txs, "missing"), null);
+  assert.equal(findTransactionById(txs, ""), null);
+
+  const state = freshState();
+  login(state, "demo", "ledger123");
+  const firstId = currentUser(state).transactions[0].id;
+  assert.equal(findTransactionById(state, firstId).id, firstId);
+  assert.equal(findTransactionById(state, "nope"), null);
 });
 
 test("normalizeCategory accepts allowlist values and rejects unknowns", () => {
