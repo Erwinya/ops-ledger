@@ -58,6 +58,32 @@ jobs:
           const summary = balanceSummary([{ type: 'credit', amount: 5 }], 10);
           if (summary.net !== 5 || summary.opening !== 5) throw new Error('balanceSummary');
           "
+      - name: Category sort rollup reconcile exports
+        run: |
+          node --input-type=module -e "
+          import {
+            ALLOWED_CATEGORIES,
+            groupTransactionsByMonth,
+            normalizeCategory,
+            reconcileLedgerBalance,
+            sortTransactions,
+          } from './js/store.js';
+          if (!ALLOWED_CATEGORIES.includes('vendor')) throw new Error('ALLOWED_CATEGORIES');
+          if (normalizeCategory('Vendor') !== 'vendor') throw new Error('normalizeCategory');
+          if (normalizeCategory('nope') !== null) throw new Error('normalizeCategory reject');
+          const sorted = sortTransactions([
+            { date: '2026-08-02', amount: 1 },
+            { date: '2026-08-01', amount: 2 },
+          ], 'date', 'asc');
+          if (sorted[0].date !== '2026-08-01') throw new Error('sortTransactions');
+          const months = groupTransactionsByMonth([
+            { date: '2026-08-01', amount: 10 },
+            { date: '2026-08-02', amount: -4 },
+          ]);
+          if (months[0].net !== 6) throw new Error('groupTransactionsByMonth');
+          const check = reconcileLedgerBalance([{ amount: 10 }, { amount: -4 }], 106, 100);
+          if (!check.ok || check.delta !== 0) throw new Error('reconcileLedgerBalance');
+          "
       - name: Unit tests
         run: node --test test/*.mjs
       - name: Required files
@@ -74,3 +100,7 @@ jobs:
           grep -q exportTransactionsCsv README.md
           grep -q clientRequestId README.md
           grep -q balanceSummary README.md
+          grep -q ALLOWED_CATEGORIES README.md
+          grep -q sortTransactions README.md
+          grep -q groupTransactionsByMonth README.md
+          grep -q reconcileLedgerBalance README.md

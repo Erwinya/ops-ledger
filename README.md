@@ -8,6 +8,7 @@ A compact operations ledger web app inspired by multi-page banking demos:
 - transaction filters and ledger summaries
 - CSV export / hardened import helpers
 - idempotent posting via `clientRequestId`
+- allowlisted categories, sort/rollup helpers, and balance reconciliation
 
 Use the Adjustment page to post a dated manual credit or debit through the same ledger transaction API.
 
@@ -18,8 +19,9 @@ Store helpers enforce the same caps as the forms:
 - description / note: at most `120` characters (`MAX_LABEL_LENGTH`)
 - transfer destination / `clientRequestId`: at most `64` characters (`MAX_DESTINATION_LENGTH`)
 - absolute amount and resulting balance: at most `1,000,000` (`MAX_AMOUNT`)
+- categories must be one of `ALLOWED_CATEGORIES` (`ops`, `payroll`, `vendor`, `client`, `transfer`, `adjustment`, `other`)
 
-Persisted rows outside those bounds are dropped on load. Invalid filter dates are ignored instead of narrowing the list.
+Persisted rows outside those bounds are dropped on load. Invalid filter dates are ignored instead of narrowing the list. Unknown categories are rejected on post and dropped on load.
 
 ## CSV and idempotency
 
@@ -29,9 +31,18 @@ Persisted rows outside those bounds are dropped on load. Invalid filter dates ar
 - `postTransaction(..., { clientRequestId })` returns the existing row when the same id is reused (no double post).
 - `balanceSummary(rows, balance)` adds `net`, `opening`, and `balance` on top of credit/debit totals.
 
+## Categories, sort, rollup, reconcile
+
+- `normalizeCategory(value)` / `ALLOWED_CATEGORIES` validate optional category tags on posts.
+- `filterTransactions(rows, { category })` keeps only matching allowlisted categories (invalid values are ignored).
+- `sortTransactions(rows, field, direction)` sorts a copy by `date` or `amount`.
+- `groupTransactionsByMonth(rows)` returns monthly credit/debit rollups.
+- `reconcileLedgerBalance(rows, balance, opening?)` reports whether opening + net matches the stated balance.
+- `transfer(..., { date })` can post on an explicit ISO date and tags `category: "transfer"`.
+
 ## Status
 
-Browser demo with store helpers, filters, CSV helpers, unit tests, and CI. No CLI or server.
+Browser demo with store helpers, filters, CSV helpers, rollups, unit tests, and CI. No CLI or server.
 
 Demo credentials: `demo` / `ledger123`
 
@@ -62,15 +73,19 @@ node --test test/*.mjs
 
 ```js
 import {
+  ALLOWED_CATEGORIES,
   MAX_AMOUNT,
   MAX_LABEL_LENGTH,
   balanceSummary,
   exportTransactionsCsv,
+  groupTransactionsByMonth,
   importTransactionsFromCsv,
   loadState,
   login,
   postTransaction,
   filterTransactions,
+  reconcileLedgerBalance,
+  sortTransactions,
   summarizeTransactions,
   transfer,
   currentUser,
@@ -81,16 +96,25 @@ login(state, "demo", "ledger123");
 postTransaction(state, {
   amount: 50,
   label: "Adjustment",
+  category: "adjustment",
   clientRequestId: "adj-001",
 });
+transfer(state, { to: "AP-1", amount: 10, date: "2026-09-20" });
 const rows = filterTransactions(currentUser(state).transactions, {
   type: "credit",
   query: "adjust",
+  category: "adjustment",
 });
 const summary = balanceSummary(rows, currentUser(state).balance);
+const sorted = sortTransactions(rows, "date", "asc");
+const months = groupTransactionsByMonth(currentUser(state).transactions);
+const check = reconcileLedgerBalance(
+  currentUser(state).transactions,
+  currentUser(state).balance,
+);
 const csv = exportTransactionsCsv(rows);
 importTransactionsFromCsv(state, "date,label,amount\n2026-09-10,CSV credit,10");
-console.log({ MAX_AMOUNT, MAX_LABEL_LENGTH, summary, csv });
+console.log({ ALLOWED_CATEGORIES, MAX_AMOUNT, MAX_LABEL_LENGTH, summary, sorted, months, check, csv });
 ```
 
 ## License
