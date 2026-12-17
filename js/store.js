@@ -487,7 +487,7 @@ export function parseImportCsv(text) {
       skipped.push({ line, reason: "invalid amount" });
       continue;
     }
-    const signed = Number(amount.toFixed(2));
+    const signed = roundMoney(amount);
     if (signed === 0 || Math.abs(signed) > MAX_AMOUNT) {
       skipped.push({ line, reason: "amount out of range" });
       continue;
