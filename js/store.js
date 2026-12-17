@@ -166,6 +166,17 @@ export function currentUser(state) {
   return state.users[state.session.username] || null;
 }
 
+/** Look up a transaction by id for the signed-in user (or a provided list). */
+export function findTransactionById(transactionsOrState, id) {
+  const target = String(id ?? "");
+  if (!target) return null;
+  const list = Array.isArray(transactionsOrState)
+    ? transactionsOrState
+    : currentUser(transactionsOrState)?.transactions;
+  if (!Array.isArray(list)) return null;
+  return list.find((tx) => tx && tx.id === target) || null;
+}
+
 /** Post a signed amount (positive = credit, negative = debit). */
 export function postTransaction(
   state,
