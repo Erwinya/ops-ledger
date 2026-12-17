@@ -225,7 +225,7 @@ export function postTransaction(
   return { ok: true, transaction: tx };
 }
 
-export function transfer(state, { to, amount, note }) {
+export function transfer(state, { to, amount, note, date } = {}) {
   const destination = String(to ?? "").trim();
   if (!destination) {
     return { ok: false, error: "Destination is required." };
@@ -251,8 +251,13 @@ export function transfer(state, { to, amount, note }) {
     return { ok: false, error: `Note must be at most ${MAX_LABEL_LENGTH} characters.` };
   }
   const label = noteText || `Transfer to ${destination}`.slice(0, MAX_LABEL_LENGTH);
-  const result = postTransaction(state, { amount: -roundedAmount, label });
-  if (result.ok) {
+  const result = postTransaction(state, {
+    amount: -roundedAmount,
+    label,
+    date,
+    category: "transfer",
+  });
+  if (result.ok && !result.idempotent) {
     result.transaction.destination = destination;
     saveState(state);
   }
