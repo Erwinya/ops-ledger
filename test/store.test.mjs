@@ -18,6 +18,7 @@ import {
   parseImportCsv,
   postTransaction,
   reconcileLedgerBalance,
+  roundMoney,
   sortTransactions,
   summarizeTransactions,
   transfer,
@@ -374,6 +375,14 @@ test("summarizeTransactions counts credits and debits", () => {
   assert.equal(summary.creditTotal, 12);
   assert.equal(summary.debitTotal, 4);
   assert.equal(summary.count, 3);
+});
+
+test("roundMoney rounds to cents and rejects non-finite values", () => {
+  assert.equal(roundMoney(1.239), 1.24);
+  assert.equal(roundMoney(1.231), 1.23);
+  assert.equal(roundMoney(-2.554), -2.55);
+  assert.equal(Number.isNaN(roundMoney(Number.NaN)), true);
+  assert.equal(Number.isNaN(roundMoney(Infinity)), true);
 });
 
 test("normalizeCategory accepts allowlist values and rejects unknowns", () => {
