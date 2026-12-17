@@ -12,6 +12,7 @@ import {
   findTransactionById,
   groupTransactionsByMonth,
   importTransactionsFromCsv,
+  listUsedCategories,
   loadState,
   login,
   logout,
@@ -466,6 +467,17 @@ test("normalizeCategory accepts allowlist values and rejects unknowns", () => {
   assert.equal(normalizeCategory("  Vendor "), "vendor");
   assert.equal(normalizeCategory("unknown-cat"), null);
   assert.ok(ALLOWED_CATEGORIES.includes("adjustment"));
+});
+
+test("listUsedCategories returns allowlisted categories in stable order", () => {
+  const cats = listUsedCategories([
+    { category: "client" },
+    { category: "vendor" },
+    { category: "CLIENT" },
+    { category: "nope" },
+    { category: "" },
+  ]);
+  assert.deepEqual(cats, ["vendor", "client"]);
 });
 
 test("postTransaction stores valid categories and rejects invalid ones", () => {
