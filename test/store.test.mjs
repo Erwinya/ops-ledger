@@ -258,6 +258,29 @@ test("transfer rejects oversized destination and note", () => {
   assert.match(longNote.error, /Note must be at most/);
 });
 
+test("transfer accepts an explicit date and tags category transfer", () => {
+  const state = freshState();
+  login(state, "demo", "ledger123");
+  const result = transfer(state, {
+    to: "AP-77",
+    amount: 12.5,
+    note: "Scheduled pay",
+    date: "2026-09-20",
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.transaction.date, "2026-09-20");
+  assert.equal(result.transaction.category, "transfer");
+  assert.equal(result.transaction.destination, "AP-77");
+
+  const badDate = transfer(state, {
+    to: "AP-77",
+    amount: 1,
+    date: "2026-02-30",
+  });
+  assert.equal(badDate.ok, false);
+  assert.match(badDate.error, /valid date/);
+});
+
 test("filterTransactions supports text type and date range", () => {
   const txs = [
     { date: "2026-08-01", label: "Opening balance", type: "credit", amount: 1 },
