@@ -19,6 +19,12 @@ export function normalizeCategory(value) {
   return ALLOWED_CATEGORIES.includes(raw) ? raw : null;
 }
 
+/** Round a numeric amount to two decimal places; non-finite input yields NaN. */
+export function roundMoney(value) {
+  if (!Number.isFinite(value)) return Number.NaN;
+  return Number(Number(value).toFixed(2));
+}
+
 const defaultState = () => ({
   session: null,
   users: {
@@ -81,7 +87,7 @@ function normalizeState(value) {
       ) {
         return [];
       }
-      const amount = Number(tx.amount.toFixed(2));
+      const amount = roundMoney(tx.amount);
       if (amount === 0 || Math.abs(amount) > MAX_AMOUNT) return [];
       const normalized = {
         id: tx.id,
@@ -111,7 +117,7 @@ function normalizeState(value) {
     users[username] = {
       password: candidate.password,
       name: candidate.name,
-      balance: Number(candidate.balance.toFixed(2)),
+      balance: roundMoney(candidate.balance),
       transactions,
     };
   }
@@ -186,7 +192,7 @@ export function postTransaction(
   if (!Number.isFinite(amount)) {
     return { ok: false, error: "Enter a non-zero amount." };
   }
-  const signed = Number(amount.toFixed(2));
+  const signed = roundMoney(amount);
   if (signed === 0) return { ok: false, error: "Enter a non-zero amount." };
   if (Math.abs(signed) > MAX_AMOUNT) {
     return { ok: false, error: `Amount must be at most ${MAX_AMOUNT.toLocaleString("en-US")}.` };
@@ -206,7 +212,7 @@ export function postTransaction(
   if (normalizedCategory === null) {
     return { ok: false, error: "Enter a valid category." };
   }
-  const nextBalance = Number((user.balance + signed).toFixed(2));
+  const nextBalance = roundMoney(user.balance + signed);
   if (Math.abs(nextBalance) > MAX_AMOUNT) {
     return { ok: false, error: "Balance would exceed the allowed range." };
   }
@@ -236,7 +242,7 @@ export function transfer(state, { to, amount, note, date } = {}) {
   if (!Number.isFinite(amount)) {
     return { ok: false, error: "Enter a valid amount." };
   }
-  const roundedAmount = Number(amount.toFixed(2));
+  const roundedAmount = roundMoney(amount);
   if (roundedAmount <= 0) return { ok: false, error: "Enter a valid amount." };
   if (roundedAmount > MAX_AMOUNT) {
     return { ok: false, error: `Amount must be at most ${MAX_AMOUNT.toLocaleString("en-US")}.` };
