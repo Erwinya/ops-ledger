@@ -349,6 +349,20 @@ export function sortTransactions(transactions, field = "date", direction = "desc
   });
 }
 
+/**
+ * Build chronological running balances from an opening amount.
+ * Returns a new array; original rows are not mutated.
+ */
+export function runningBalances(transactions, openingBalance = 0) {
+  let running = roundMoney(openingBalance);
+  if (Number.isNaN(running)) running = 0;
+  return sortTransactions(transactions, "date", "asc").map((tx) => {
+    const amount = Number.isFinite(tx.amount) ? tx.amount : 0;
+    running = roundMoney(running + amount);
+    return { ...tx, runningBalance: running };
+  });
+}
+
 export function summarizeTransactions(transactions) {
   let credits = 0;
   let debits = 0;
