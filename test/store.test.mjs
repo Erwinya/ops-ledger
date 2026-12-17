@@ -16,7 +16,9 @@ import {
   loadState,
   login,
   logout,
+  MAX_PAGE_SIZE,
   normalizeCategory,
+  paginateTransactions,
   parseImportCsv,
   postTransaction,
   reconcileLedgerBalance,
@@ -319,6 +321,25 @@ test("filterTransactions swaps inverted from/to date ranges", () => {
     rows.map((tx) => tx.label),
     ["B", "C"],
   );
+});
+
+test("paginateTransactions pages items and clamps invalid inputs", () => {
+  const txs = Array.from({ length: 45 }, (_, i) => ({ id: `t${i}`, amount: i }));
+  const page2 = paginateTransactions(txs, { page: 2, pageSize: 20 });
+  assert.equal(page2.page, 2);
+  assert.equal(page2.pageSize, 20);
+  assert.equal(page2.total, 45);
+  assert.equal(page2.totalPages, 3);
+  assert.equal(page2.items.length, 20);
+  assert.equal(page2.items[0].id, "t20");
+
+  const clamped = paginateTransactions(txs, { page: 99, pageSize: 0 });
+  assert.equal(clamped.page, 3);
+  assert.equal(clamped.pageSize, 20);
+  assert.equal(clamped.items.length, 5);
+
+  const capped = paginateTransactions(txs, { page: 1, pageSize: MAX_PAGE_SIZE + 50 });
+  assert.equal(capped.pageSize, MAX_PAGE_SIZE);
 });
 
 test("filterTransactions matches allowlisted category and ignores invalid ones", () => {

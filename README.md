@@ -39,6 +39,7 @@ Persisted rows outside those bounds are dropped on load. Invalid filter dates ar
 - `filterTransactions(rows, { category })` keeps only matching allowlisted categories (invalid values are ignored).
 - Inverted `from` / `to` date filters are swapped instead of returning an empty list.
 - `sortTransactions(rows, field, direction)` sorts a copy by `date` or `amount`.
+- `paginateTransactions(rows, { page, pageSize })` returns a clamped page window (`MAX_PAGE_SIZE` is 200).
 - `runningBalances(rows, opening)` attaches chronological `runningBalance` values.
 - `groupTransactionsByMonth(rows)` returns monthly credit/debit rollups.
 - `reconcileLedgerBalance(rows, balance, opening?)` reports whether opening + net matches the stated balance.

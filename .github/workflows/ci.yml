@@ -110,6 +110,19 @@ jobs:
           }
           if (typeof reverseTransaction !== 'function') throw new Error('reverseTransaction');
           "
+      - name: Pagination helper
+        run: |
+          node --input-type=module -e "
+          import { MAX_PAGE_SIZE, paginateTransactions } from './js/store.js';
+          if (MAX_PAGE_SIZE !== 200) throw new Error('MAX_PAGE_SIZE');
+          const page = paginateTransactions(
+            Array.from({ length: 25 }, (_, i) => ({ id: i })),
+            { page: 2, pageSize: 10 },
+          );
+          if (page.page !== 2 || page.items.length !== 10 || page.totalPages !== 3) {
+            throw new Error('paginateTransactions');
+          }
+          "
       - name: Unit tests
         run: node --test test/*.mjs
       - name: Required files
@@ -134,3 +147,5 @@ jobs:
           grep -q runningBalances README.md
           grep -q formatMoney README.md
           grep -q listUsedCategories README.md
+          grep -q paginateTransactions README.md
+          grep -q MAX_PAGE_SIZE README.md
