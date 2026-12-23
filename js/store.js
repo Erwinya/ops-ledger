@@ -182,6 +182,11 @@ export function currentUser(state) {
   return state.users[state.session.username] || null;
 }
 
+/** Return a deep copy of ledger state that does not share object identity with the source. */
+export function cloneState(state) {
+  return JSON.parse(JSON.stringify(state ?? { session: null, users: {} }));
+}
+
 /** Look up a transaction by id for the signed-in user (or a provided list). */
 export function findTransactionById(transactionsOrState, id) {
   const target = String(id ?? "");
