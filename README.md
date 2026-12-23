@@ -10,6 +10,7 @@ A compact operations ledger web app inspired by multi-page banking demos:
 - idempotent posting via `clientRequestId`
 - allowlisted categories, sort/rollup helpers, and balance reconciliation
 - reverse/find helpers, running balances, and category UI filters
+- dashboard recent activity and category totals
 
 Use the Adjustment page to post a dated manual credit or debit through the same ledger transaction API.
 
@@ -49,6 +50,16 @@ Persisted rows outside those bounds are dropped on load. Invalid filter dates ar
 - `formatMoney(value)` formats display currency in the UI layer.
 - `transfer(..., { date })` can post on an explicit ISO date and tags `category: "transfer"`.
 
+## Snapshots, search, and dashboard
+
+- `cloneState(state)` returns an isolated deep copy of ledger state.
+- `tallyByCategory(rows)` totals counts and net amounts per category, including `uncategorized`.
+- `recentTransactions(rows, limit)` returns the newest rows by date.
+- `exportTransactionsJson(rows)` serializes known transaction fields as JSON.
+- `filterTransactions` search matches description, destination, and category.
+- `formatDate(value)` renders ISO dates for display.
+- The dashboard shows recent activity and category totals. The transactions list is ordered newest first and includes a category column.
+
 ## Status
 
 Browser demo with store helpers, filters, CSV helpers, rollups, reverse/find tools, unit tests, and CI. No CLI or server.
@@ -86,16 +97,20 @@ import {
   MAX_AMOUNT,
   MAX_LABEL_LENGTH,
   balanceSummary,
+  cloneState,
   exportTransactionsCsv,
+  exportTransactionsJson,
   groupTransactionsByMonth,
   importTransactionsFromCsv,
   loadState,
   login,
   postTransaction,
   filterTransactions,
+  recentTransactions,
   reconcileLedgerBalance,
   sortTransactions,
   summarizeTransactions,
+  tallyByCategory,
   transfer,
   currentUser,
 } from "./js/store.js";
@@ -122,8 +137,12 @@ const check = reconcileLedgerBalance(
   currentUser(state).balance,
 );
 const csv = exportTransactionsCsv(rows);
+const json = exportTransactionsJson(rows);
+const snapshot = cloneState(state);
+const recent = recentTransactions(currentUser(snapshot).transactions, 5);
+const categories = tallyByCategory(currentUser(snapshot).transactions);
 importTransactionsFromCsv(state, "date,label,amount\n2026-09-10,CSV credit,10");
-console.log({ ALLOWED_CATEGORIES, MAX_AMOUNT, MAX_LABEL_LENGTH, summary, sorted, months, check, csv });
+console.log({ ALLOWED_CATEGORIES, MAX_AMOUNT, MAX_LABEL_LENGTH, summary, sorted, months, check, csv, json, recent, categories });
 ```
 
 ## License

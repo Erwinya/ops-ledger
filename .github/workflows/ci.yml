@@ -123,6 +123,36 @@ jobs:
             throw new Error('paginateTransactions');
           }
           "
+      - name: Snapshot tally recent and JSON helpers
+        run: |
+          node --input-type=module -e "
+          import {
+            cloneState,
+            exportTransactionsJson,
+            filterTransactions,
+            recentTransactions,
+            tallyByCategory,
+          } from './js/store.js';
+          import { formatDate } from './js/view.js';
+          const state = { session: null, users: { demo: { balance: 5, transactions: [] } } };
+          const copy = cloneState(state);
+          copy.users.demo.balance = 1;
+          if (state.users.demo.balance !== 5) throw new Error('cloneState');
+          const tally = tallyByCategory([{ category: 'vendor', amount: -4 }, { amount: 2 }]);
+          if (tally[0].category !== 'vendor' || tally[1].category !== 'uncategorized') {
+            throw new Error('tallyByCategory');
+          }
+          const recent = recentTransactions([
+            { date: '2026-08-01', amount: 1 },
+            { date: '2026-08-03', amount: 2 },
+          ], 1);
+          if (recent.length !== 1 || recent[0].date !== '2026-08-03') throw new Error('recentTransactions');
+          const json = JSON.parse(exportTransactionsJson([{ id: 'a', date: '2026-08-01', label: 'A', amount: 3 }]));
+          if (json.length !== 1 || json[0].type !== 'credit') throw new Error('exportTransactionsJson');
+          const found = filterTransactions([{ date: '2026-08-01', label: 'Pay', destination: 'AP-1', amount: -1 }], { query: 'ap-1' });
+          if (found.length !== 1) throw new Error('filterTransactions search');
+          if (formatDate('2026-08-01') !== 'Aug 1, 2026') throw new Error('formatDate');
+          "
       - name: Unit tests
         run: node --test test/*.mjs
       - name: Required files
@@ -149,3 +179,8 @@ jobs:
           grep -q listUsedCategories README.md
           grep -q paginateTransactions README.md
           grep -q MAX_PAGE_SIZE README.md
+          grep -q cloneState README.md
+          grep -q tallyByCategory README.md
+          grep -q recentTransactions README.md
+          grep -q exportTransactionsJson README.md
+          grep -q formatDate README.md
