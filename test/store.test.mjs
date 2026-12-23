@@ -322,6 +322,18 @@ test("filterTransactions supports text type and date range", () => {
   assert.equal(filterTransactions(txs, { query: "client", type: "credit" }).length, 1);
 });
 
+test("filterTransactions search matches destination and category", () => {
+  const txs = [
+    { date: "2026-08-01", label: "Pay vendor", type: "debit", amount: -1, destination: "AP-8841" },
+    { date: "2026-08-02", label: "Bonus", type: "credit", amount: 2, category: "payroll" },
+    { date: "2026-08-03", label: "Opening", type: "credit", amount: 3 },
+  ];
+  assert.equal(filterTransactions(txs, { query: "ap-88" }).length, 1);
+  assert.equal(filterTransactions(txs, { query: "PAYROLL" }).length, 1);
+  assert.equal(filterTransactions(txs, { query: "opening" }).length, 1);
+  assert.equal(filterTransactions(txs, { query: "missing" }).length, 0);
+});
+
 test("filterTransactions ignores invalid date bounds", () => {
   const txs = [
     { date: "2026-08-01", label: "Opening balance", type: "credit", amount: 1 },
