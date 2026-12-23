@@ -9,6 +9,7 @@ import {
   cloneState,
   currentUser,
   exportTransactionsCsv,
+  exportTransactionsJson,
   filterTransactions,
   findTransactionById,
   groupTransactionsByMonth,
@@ -707,6 +708,33 @@ test("balanceSummary reports net opening and current balance", () => {
   assert.equal(summary.balance, 200);
   assert.equal(summary.credits, 1);
   assert.equal(summary.debits, 1);
+});
+
+test("exportTransactionsJson keeps known fields and drops invalid rows", () => {
+  const json = exportTransactionsJson([
+    {
+      id: "tx-9",
+      date: "2026-09-10",
+      label: "Vendor bill",
+      amount: -12.5,
+      destination: "AP-9",
+      category: "vendor",
+      password: "secret",
+    },
+    { id: "bad", date: "2026-09-10", label: "Dust", amount: Number.NaN },
+  ]);
+  const rows = JSON.parse(json);
+  assert.equal(rows.length, 1);
+  assert.deepEqual(rows[0], {
+    id: "tx-9",
+    date: "2026-09-10",
+    label: "Vendor bill",
+    amount: -12.5,
+    type: "debit",
+    destination: "AP-9",
+    category: "vendor",
+  });
+  assert.equal(exportTransactionsJson(null), "[]");
 });
 
 test("exportTransactionsCsv serializes rows and escapes quotes", () => {
