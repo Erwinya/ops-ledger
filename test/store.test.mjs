@@ -22,6 +22,7 @@ import {
   paginateTransactions,
   parseImportCsv,
   postTransaction,
+  recentTransactions,
   reconcileLedgerBalance,
   reverseTransaction,
   roundMoney,
@@ -341,6 +342,28 @@ test("filterTransactions swaps inverted from/to date ranges", () => {
     rows.map((tx) => tx.label),
     ["B", "C"],
   );
+});
+
+test("recentTransactions returns newest rows and clamps the limit", () => {
+  const txs = [
+    { date: "2026-08-01", label: "A", amount: 1 },
+    { date: "2026-08-04", label: "D", amount: 4 },
+    { date: "2026-08-03", label: "C", amount: 3 },
+    { date: "2026-08-02", label: "B", amount: 2 },
+  ];
+  assert.deepEqual(
+    recentTransactions(txs, 2).map((tx) => tx.label),
+    ["D", "C"],
+  );
+  assert.equal(recentTransactions(txs, 0).length, 4);
+  assert.equal(recentTransactions(txs, Number.NaN).length, 4);
+  assert.equal(txs[0].label, "A");
+
+  const many = Array.from({ length: MAX_PAGE_SIZE + 5 }, (_, i) => ({
+    date: "2026-08-01",
+    amount: i + 1,
+  }));
+  assert.equal(recentTransactions(many, MAX_PAGE_SIZE + 50).length, MAX_PAGE_SIZE);
 });
 
 test("paginateTransactions pages items and clamps invalid inputs", () => {
