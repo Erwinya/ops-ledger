@@ -419,6 +419,16 @@ export function sortTransactions(transactions, field = "date", direction = "desc
 }
 
 /**
+ * Return the newest transactions by date.
+ * Invalid limits fall back to 5 and are capped at MAX_PAGE_SIZE.
+ */
+export function recentTransactions(transactions, limit = 5) {
+  const size =
+    Number.isFinite(limit) && limit > 0 ? Math.min(Math.floor(limit), MAX_PAGE_SIZE) : 5;
+  return sortTransactions(transactions, "date", "desc").slice(0, size);
+}
+
+/**
  * Build chronological running balances from an opening amount.
  * Returns a new array; original rows are not mutated.
  */
