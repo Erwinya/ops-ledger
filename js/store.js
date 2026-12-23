@@ -29,6 +29,29 @@ export function listUsedCategories(transactions) {
   return ALLOWED_CATEGORIES.filter((category) => seen.has(category));
 }
 
+/**
+ * Tally transaction counts and net amounts per category.
+ * Rows without an allowlisted category are counted under "uncategorized".
+ */
+export function tallyByCategory(transactions) {
+  const buckets = new Map();
+  for (const tx of transactions || []) {
+    if (!tx || !Number.isFinite(tx.amount)) continue;
+    const category = normalizeCategory(tx.category) || "uncategorized";
+    if (!buckets.has(category)) {
+      buckets.set(category, { category, count: 0, net: 0 });
+    }
+    const bucket = buckets.get(category);
+    bucket.count += 1;
+    bucket.net = roundMoney(bucket.net + tx.amount);
+  }
+  const ordered = ALLOWED_CATEGORIES.filter((category) => buckets.has(category)).map(
+    (category) => buckets.get(category),
+  );
+  if (buckets.has("uncategorized")) ordered.push(buckets.get("uncategorized"));
+  return ordered;
+}
+
 /** Round a numeric amount to two decimal places; non-finite input yields NaN. */
 export function roundMoney(value) {
   if (!Number.isFinite(value)) return Number.NaN;
