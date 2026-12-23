@@ -28,6 +28,7 @@ import {
   runningBalances,
   sortTransactions,
   summarizeTransactions,
+  tallyByCategory,
   transfer,
 } from "../js/store.js";
 
@@ -507,6 +508,23 @@ test("normalizeCategory accepts allowlist values and rejects unknowns", () => {
   assert.equal(normalizeCategory("  Vendor "), "vendor");
   assert.equal(normalizeCategory("unknown-cat"), null);
   assert.ok(ALLOWED_CATEGORIES.includes("adjustment"));
+});
+
+test("tallyByCategory sums nets and groups uncategorized rows", () => {
+  const tally = tallyByCategory([
+    { category: "client", amount: 20 },
+    { category: "vendor", amount: -8.5 },
+    { category: "VENDOR", amount: -1.5 },
+    { amount: 3 },
+    { category: "nope", amount: 2 },
+    { category: "ops", amount: Number.NaN },
+  ]);
+  assert.deepEqual(tally, [
+    { category: "vendor", count: 2, net: -10 },
+    { category: "client", count: 1, net: 20 },
+    { category: "uncategorized", count: 2, net: 5 },
+  ]);
+  assert.deepEqual(tallyByCategory(null), []);
 });
 
 test("listUsedCategories returns allowlisted categories in stable order", () => {
