@@ -562,6 +562,26 @@ function splitCsvLine(line) {
   return fields;
 }
 
+/** Serialize known transaction fields to a JSON array string. */
+export function exportTransactionsJson(transactions) {
+  const rows = (Array.isArray(transactions) ? transactions : [])
+    .filter((tx) => tx && Number.isFinite(tx.amount))
+    .map((tx) => {
+      const row = {
+        id: String(tx.id ?? ""),
+        date: String(tx.date ?? ""),
+        label: String(tx.label ?? ""),
+        amount: roundMoney(tx.amount),
+        type: tx.amount > 0 ? "credit" : "debit",
+      };
+      if (tx.destination) row.destination = String(tx.destination);
+      const category = normalizeCategory(tx.category);
+      if (category) row.category = category;
+      return row;
+    });
+  return JSON.stringify(rows, null, 2);
+}
+
 /** Serialize transactions to a CSV string (date,label,amount,type,destination). */
 export function exportTransactionsCsv(transactions) {
   const header = "date,label,amount,type,destination";
