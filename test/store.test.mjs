@@ -6,6 +6,7 @@ import {
   MAX_DESTINATION_LENGTH,
   MAX_LABEL_LENGTH,
   balanceSummary,
+  cloneState,
   currentUser,
   exportTransactionsCsv,
   filterTransactions,
@@ -161,6 +162,24 @@ test("login trims username before lookup", () => {
   const state = freshState();
   assert.equal(login(state, "  demo  ", "ledger123").ok, true);
   assert.equal(state.session.username, "demo");
+});
+
+test("cloneState returns an isolated deep copy of ledger state", () => {
+  const state = freshState();
+  login(state, "demo", "ledger123");
+  const snapshot = cloneState(state);
+  assert.notEqual(snapshot, state);
+  assert.notEqual(snapshot.users.demo, state.users.demo);
+  assert.deepEqual(snapshot, state);
+
+  snapshot.users.demo.balance = 1;
+  snapshot.users.demo.transactions[0].label = "changed";
+  snapshot.session.username = "other";
+  assert.equal(state.users.demo.balance, 12500.5);
+  assert.equal(state.users.demo.transactions[0].label, "Opening balance");
+  assert.equal(state.session.username, "demo");
+
+  assert.deepEqual(cloneState(null), { session: null, users: {} });
 });
 
 test("postTransaction credits and debits with balance updates", () => {
