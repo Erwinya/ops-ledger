@@ -373,7 +373,12 @@ export function filterTransactions(
     if (fromDate && tx.date < fromDate) return false;
     if (toDate && tx.date > toDate) return false;
     if (matchCategory && tx.category !== matchCategory) return false;
-    if (q && !String(tx.label).toLowerCase().includes(q)) return false;
+    if (q) {
+      const haystack = [tx.label, tx.destination, tx.category]
+        .map((value) => String(value ?? "").toLowerCase())
+        .join("\n");
+      if (!haystack.includes(q)) return false;
+    }
     return true;
   });
 }
