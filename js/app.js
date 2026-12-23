@@ -6,10 +6,13 @@ import {
   login,
   logout,
   postTransaction,
+  recentTransactions,
+  sortTransactions,
   summarizeTransactions,
+  tallyByCategory,
   transfer,
 } from "./store.js";
-import { escapeAttribute, escapeHtml, formatMoney } from "./view.js";
+import { escapeAttribute, escapeHtml, formatDate, formatMoney } from "./view.js";
 
 const app = document.getElementById("app");
 let state = loadState();
@@ -81,9 +84,35 @@ function renderLogin() {
   );
 }
 
+function displayDate(value) {
+  return formatDate(value) || String(value ?? "");
+}
+
 function renderDashboard() {
   const user = currentUser(state);
   const summary = summarizeTransactions(user.transactions);
+  const recent = recentTransactions(user.transactions, 5);
+  const tally = tallyByCategory(user.transactions);
+  const recentRows = recent
+    .map(
+      (t) => `
+      <tr>
+        <td class="mono">${escapeHtml(displayDate(t.date))}</td>
+        <td>${escapeHtml(t.label)}</td>
+        <td class="${t.type === "credit" ? "credit" : "debit"}">${money(t.amount)}</td>
+      </tr>`,
+    )
+    .join("");
+  const tallyRows = tally
+    .map(
+      (row) => `
+      <tr>
+        <td>${escapeHtml(row.category)}</td>
+        <td class="mono">${row.count}</td>
+        <td class="${row.net >= 0 ? "credit" : "debit"}">${money(row.net)}</td>
+      </tr>`,
+    )
+    .join("");
   return shell(
     "dashboard",
     `
@@ -94,20 +123,45 @@ function renderDashboard() {
       <div class="stat"><div class="label">Credits</div><div class="value">${summary.credits}</div></div>
       <div class="stat"><div class="label">Debits</div><div class="value">${summary.debits}</div></div>
     </div>
-    <p><a href="#/transactions">View recent transactions →</a></p>
+    <div class="dashboard-grid">
+      <section>
+        <h2>Recent activity</h2>
+        ${
+          recent.length
+            ? `<table>
+          <thead><tr><th>Date</th><th>Description</th><th>Amount</th></tr></thead>
+          <tbody>${recentRows}</tbody>
+        </table>`
+            : `<p class="empty" role="status">No transactions yet.</p>`
+        }
+      </section>
+      <section>
+        <h2>By category</h2>
+        ${
+          tally.length
+            ? `<table>
+          <thead><tr><th>Category</th><th>Count</th><th>Net</th></tr></thead>
+          <tbody>${tallyRows}</tbody>
+        </table>`
+            : `<p class="empty" role="status">No categorized activity yet.</p>`
+        }
+      </section>
+    </div>
+    <p><a href="#/transactions">View all transactions →</a></p>
   `,
   );
 }
 
 function renderTransactions() {
   const user = currentUser(state);
-  const filtered = filterTransactions(user.transactions, txFilters);
+  const filtered = sortTransactions(filterTransactions(user.transactions, txFilters), "date", "desc");
   const rows = filtered
     .map(
       (t) => `
       <tr>
-        <td class="mono">${escapeHtml(t.date)}</td>
+        <td class="mono">${escapeHtml(displayDate(t.date))}</td>
         <td>${escapeHtml(t.label)}</td>
+        <td>${escapeHtml(t.category || "")}</td>
         <td class="${t.type === "credit" ? "credit" : "debit"}">${money(t.amount)}</td>
       </tr>`,
     )
@@ -118,7 +172,7 @@ function renderTransactions() {
     <h1>Transactions</h1>
     <p class="lede">Newest activity first. Filter by text, type, category, or date.</p>
     <form class="filters" id="tx-filters">
-      <label>Search<input name="query" value="${escapeAttribute(txFilters.query)}" placeholder="Vendor, remittance…" /></label>
+      <label>Search<input name="query" value="${escapeAttribute(txFilters.query)}" placeholder="Description, destination, category…" /></label>
       <label>Type
         <select name="type">
           <option value="all"${txFilters.type === "all" ? " selected" : ""}>All</option>
@@ -144,7 +198,7 @@ function renderTransactions() {
     ${
       filtered.length
         ? `<table>
-      <thead><tr><th>Date</th><th>Description</th><th>Amount</th></tr></thead>
+      <thead><tr><th>Date</th><th>Description</th><th>Category</th><th>Amount</th></tr></thead>
       <tbody>${rows}</tbody>
     </table>`
         : `<p class="empty" role="status">No transactions match these filters.</p>`
