@@ -221,6 +221,13 @@ export function findTransactionById(transactionsOrState, id) {
   return list.find((tx) => tx && tx.id === target) || null;
 }
 
+/** Return transactions that carry a transfer destination. */
+export function listTransfers(transactions) {
+  return (Array.isArray(transactions) ? transactions : []).filter(
+    (tx) => tx && typeof tx.destination === "string" && tx.destination.trim(),
+  );
+}
+
 /** Post an opposing entry that reverses an existing transaction. */
 export function reverseTransaction(state, transactionId) {
   const user = currentUser(state);
