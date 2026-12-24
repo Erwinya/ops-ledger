@@ -5,6 +5,7 @@ import {
   loadState,
   login,
   logout,
+  paginateTransactions,
   postTransaction,
   recentTransactions,
   sortTransactions,
@@ -17,6 +18,7 @@ import { escapeAttribute, escapeHtml, formatDate, formatMoney } from "./view.js"
 const app = document.getElementById("app");
 let state = loadState();
 let txFilters = { query: "", type: "all", from: "", to: "", category: "", amountMin: "", amountMax: "" };
+let txPage = 1;
 
 function route() {
   const hash = location.hash.replace(/^#\/?/, "") || "dashboard";
@@ -155,7 +157,9 @@ function renderDashboard() {
 function renderTransactions() {
   const user = currentUser(state);
   const filtered = sortTransactions(filterTransactions(user.transactions, txFilters), "date", "desc");
-  const rows = filtered
+  const page = paginateTransactions(filtered, { page: txPage, pageSize: 5 });
+  txPage = page.page;
+  const rows = page.items
     .map(
       (t) => `
       <tr>
@@ -202,7 +206,12 @@ function renderTransactions() {
         ? `<table>
       <thead><tr><th>Date</th><th>Description</th><th>Category</th><th>Amount</th></tr></thead>
       <tbody>${rows}</tbody>
-    </table>`
+    </table>
+    <div class="pager">
+      <button class="btn subtle" type="button" id="tx-prev"${page.page <= 1 ? " disabled" : ""}>Previous</button>
+      <span class="mono">Page ${page.page} of ${page.totalPages}</span>
+      <button class="btn subtle" type="button" id="tx-next"${page.page >= page.totalPages ? " disabled" : ""}>Next</button>
+    </div>`
         : `<p class="empty" role="status">No transactions match these filters.</p>`
     }
   `,
@@ -278,6 +287,16 @@ function bindCommon() {
       amountMin: String(data.get("amountMin") || ""),
       amountMax: String(data.get("amountMax") || ""),
     };
+    txPage = 1;
+    route();
+  });
+
+  document.getElementById("tx-prev")?.addEventListener("click", () => {
+    txPage = Math.max(1, txPage - 1);
+    route();
+  });
+  document.getElementById("tx-next")?.addEventListener("click", () => {
+    txPage += 1;
     route();
   });
 
