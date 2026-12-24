@@ -15,6 +15,7 @@ import {
   groupTransactionsByMonth,
   groupTransactionsByWeek,
   importTransactionsFromCsv,
+  listTransfers,
   listUsedCategories,
   loadState,
   login,
@@ -531,6 +532,20 @@ test("findTransactionById looks up by id from list or signed-in state", () => {
   const firstId = currentUser(state).transactions[0].id;
   assert.equal(findTransactionById(state, firstId).id, firstId);
   assert.equal(findTransactionById(state, "nope"), null);
+});
+
+test("listTransfers keeps only rows with a destination", () => {
+  const rows = listTransfers([
+    { id: "a", label: "Pay", destination: "AP-1" },
+    { id: "b", label: "Bonus" },
+    { id: "c", label: "Fee", destination: "  " },
+    { id: "d", label: "Wire", destination: "AP-2" },
+  ]);
+  assert.deepEqual(
+    rows.map((tx) => tx.id),
+    ["a", "d"],
+  );
+  assert.deepEqual(listTransfers(null), []);
 });
 
 test("reverseTransaction posts an opposing entry and blocks double reverse", () => {
