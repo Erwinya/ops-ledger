@@ -27,6 +27,7 @@ import {
   postTransaction,
   recentTransactions,
   reconcileLedgerBalance,
+  resetDemoState,
   reverseTransaction,
   roundMoney,
   runningBalances,
@@ -152,6 +153,19 @@ test("loadState drops oversized labels amounts and destinations", () => {
   const state = loadState();
   assert.equal(state.users.operator.transactions.length, 1);
   assert.equal(state.users.operator.transactions[0].id, "ok");
+});
+
+test("resetDemoState restores opening demo data and clears session", () => {
+  const state = freshState();
+  login(state, "demo", "ledger123");
+  postTransaction(state, { amount: 15, label: "Temp credit" });
+  assert.notEqual(currentUser(state).balance, 12500.5);
+
+  const reset = resetDemoState();
+  assert.equal(reset.session, null);
+  assert.equal(reset.users.demo.balance, 12500.5);
+  assert.equal(reset.users.demo.transactions.length, 3);
+  assert.equal(loadState().users.demo.transactions[0].label, "Opening balance");
 });
 
 test("login logout and currentUser", () => {
