@@ -8,6 +8,7 @@ import {
   paginateTransactions,
   postTransaction,
   recentTransactions,
+  resetDemoState,
   sortTransactions,
   summarizeTransactions,
   tallyByCategory,
@@ -149,7 +150,10 @@ function renderDashboard() {
         }
       </section>
     </div>
-    <p><a href="#/transactions">View all transactions →</a></p>
+    <div class="dashboard-actions">
+      <a href="#/transactions">View all transactions →</a>
+      <button class="btn subtle" type="button" id="reset-demo">Reset demo data</button>
+    </div>
   `,
   );
 }
@@ -260,6 +264,13 @@ function renderAdjustment() {
 function bindCommon() {
   document.getElementById("logout")?.addEventListener("click", () => {
     logout(state);
+    location.hash = "#/login";
+  });
+
+  document.getElementById("reset-demo")?.addEventListener("click", () => {
+    state = resetDemoState();
+    txFilters = { query: "", type: "all", from: "", to: "", category: "", amountMin: "", amountMax: "" };
+    txPage = 1;
     location.hash = "#/login";
   });
 
