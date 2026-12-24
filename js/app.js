@@ -2,6 +2,7 @@ import {
   ALLOWED_CATEGORIES,
   currentUser,
   filterTransactions,
+  groupTransactionsByWeek,
   loadState,
   login,
   logout,
@@ -96,6 +97,7 @@ function renderDashboard() {
   const summary = summarizeTransactions(user.transactions);
   const recent = recentTransactions(user.transactions, 5);
   const tally = tallyByCategory(user.transactions);
+  const weeks = groupTransactionsByWeek(user.transactions);
   const recentRows = recent
     .map(
       (t) => `
@@ -111,6 +113,16 @@ function renderDashboard() {
       (row) => `
       <tr>
         <td>${escapeHtml(row.category)}</td>
+        <td class="mono">${row.count}</td>
+        <td class="${row.net >= 0 ? "credit" : "debit"}">${money(row.net)}</td>
+      </tr>`,
+    )
+    .join("");
+  const weekRows = weeks
+    .map(
+      (row) => `
+      <tr>
+        <td class="mono">${escapeHtml(row.week)}</td>
         <td class="mono">${row.count}</td>
         <td class="${row.net >= 0 ? "credit" : "debit"}">${money(row.net)}</td>
       </tr>`,
@@ -150,6 +162,17 @@ function renderDashboard() {
         }
       </section>
     </div>
+    <section>
+      <h2>By week</h2>
+      ${
+        weeks.length
+          ? `<table>
+        <thead><tr><th>Week</th><th>Count</th><th>Net</th></tr></thead>
+        <tbody>${weekRows}</tbody>
+      </table>`
+          : `<p class="empty" role="status">No weekly activity yet.</p>`
+      }
+    </section>
     <div class="dashboard-actions">
       <a href="#/transactions">View all transactions →</a>
       <button class="btn subtle" type="button" id="reset-demo">Reset demo data</button>
