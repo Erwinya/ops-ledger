@@ -334,6 +334,24 @@ test("filterTransactions search matches destination and category", () => {
   assert.equal(filterTransactions(txs, { query: "missing" }).length, 0);
 });
 
+test("filterTransactions matches absolute amount bounds and swaps inverted ranges", () => {
+  const txs = [
+    { date: "2026-08-01", label: "Small", type: "debit", amount: -12.5 },
+    { date: "2026-08-02", label: "Mid", type: "credit", amount: 50 },
+    { date: "2026-08-03", label: "Large", type: "credit", amount: 200 },
+  ];
+  assert.deepEqual(
+    filterTransactions(txs, { amountMin: 20, amountMax: 100 }).map((tx) => tx.label),
+    ["Mid"],
+  );
+  assert.deepEqual(
+    filterTransactions(txs, { amountMin: 100, amountMax: 10 }).map((tx) => tx.label),
+    ["Small", "Mid"],
+  );
+  assert.equal(filterTransactions(txs, { amountMin: "nope", amountMax: -5 }).length, 3);
+  assert.equal(filterTransactions(txs, { amountMin: 12.5 }).length, 3);
+});
+
 test("filterTransactions ignores invalid date bounds", () => {
   const txs = [
     { date: "2026-08-01", label: "Opening balance", type: "credit", amount: 1 },
