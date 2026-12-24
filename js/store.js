@@ -184,6 +184,13 @@ export function saveState(state) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
 }
 
+/** Restore the built-in demo ledger and persist it. */
+export function resetDemoState() {
+  const state = defaultState();
+  saveState(state);
+  return state;
+}
+
 export function login(state, username, password) {
   const normalizedUsername = String(username ?? "").trim();
   const user = state.users[normalizedUsername];
