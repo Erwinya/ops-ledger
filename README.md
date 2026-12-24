@@ -10,7 +10,8 @@ A compact operations ledger web app inspired by multi-page banking demos:
 - idempotent posting via `clientRequestId`
 - allowlisted categories, sort/rollup helpers, and balance reconciliation
 - reverse/find helpers, running balances, and category UI filters
-- dashboard recent activity and category totals
+- amount range filters, list pagination, and demo reset
+- dashboard recent activity, category totals, and weekly rollups
 
 Use the Adjustment page to post a dated manual credit or debit through the same ledger transaction API.
 
@@ -39,10 +40,14 @@ Persisted rows outside those bounds are dropped on load. Invalid filter dates ar
 - `listUsedCategories(rows)` returns allowlisted categories present on rows, in allowlist order.
 - `filterTransactions(rows, { category })` keeps only matching allowlisted categories (invalid values are ignored).
 - Inverted `from` / `to` date filters are swapped instead of returning an empty list.
+- `filterTransactions(rows, { amountMin, amountMax })` keeps rows whose absolute amount is in range. Inverted bounds are swapped; invalid bounds are ignored.
 - `sortTransactions(rows, field, direction)` sorts a copy by `date` or `amount`.
 - `paginateTransactions(rows, { page, pageSize })` returns a clamped page window (`MAX_PAGE_SIZE` is 200).
 - `runningBalances(rows, opening)` attaches chronological `runningBalance` values.
 - `groupTransactionsByMonth(rows)` returns monthly credit/debit rollups.
+- `groupTransactionsByWeek(rows)` returns ISO week (`YYYY-Www`) credit/debit rollups and skips invalid dates.
+- `listTransfers(rows)` returns rows that carry a destination.
+- `resetDemoState()` restores opening demo balances and transactions and clears the session.
 - `reconcileLedgerBalance(rows, balance, opening?)` reports whether opening + net matches the stated balance.
 - `findTransactionById(rows|state, id)` looks up a row by id.
 - `reverseTransaction(state, id)` posts an opposing entry and links `reverses` / `reversedBy`.
@@ -58,7 +63,8 @@ Persisted rows outside those bounds are dropped on load. Invalid filter dates ar
 - `exportTransactionsJson(rows)` serializes known transaction fields as JSON.
 - `filterTransactions` search matches description, destination, and category.
 - `formatDate(value)` renders ISO dates for display.
-- The dashboard shows recent activity and category totals. The transactions list is ordered newest first and includes a category column.
+- The dashboard shows recent activity, category totals, and weekly rollups, plus a Reset demo data control.
+- The transactions list is ordered newest first, includes a category column, filters by absolute amount, and pages five rows at a time.
 
 ## Status
 
@@ -78,7 +84,7 @@ python -m http.server 5190
 
 Then open http://localhost:5190
 
-Demo state persists in `localStorage` under the key `ops-ledger-v1` (clear it to reset).
+Demo state persists in `localStorage` under the key `ops-ledger-v1`. Use Reset demo data on the dashboard to restore the opening ledger.
 
 ## Test
 
@@ -101,10 +107,13 @@ import {
   exportTransactionsCsv,
   exportTransactionsJson,
   groupTransactionsByMonth,
+  groupTransactionsByWeek,
   importTransactionsFromCsv,
+  listTransfers,
   loadState,
   login,
   postTransaction,
+  resetDemoState,
   filterTransactions,
   recentTransactions,
   reconcileLedgerBalance,
@@ -132,6 +141,8 @@ const rows = filterTransactions(currentUser(state).transactions, {
 const summary = balanceSummary(rows, currentUser(state).balance);
 const sorted = sortTransactions(rows, "date", "asc");
 const months = groupTransactionsByMonth(currentUser(state).transactions);
+const weeks = groupTransactionsByWeek(currentUser(state).transactions);
+const transfers = listTransfers(currentUser(state).transactions);
 const check = reconcileLedgerBalance(
   currentUser(state).transactions,
   currentUser(state).balance,
@@ -142,7 +153,8 @@ const snapshot = cloneState(state);
 const recent = recentTransactions(currentUser(snapshot).transactions, 5);
 const categories = tallyByCategory(currentUser(snapshot).transactions);
 importTransactionsFromCsv(state, "date,label,amount\n2026-09-10,CSV credit,10");
-console.log({ ALLOWED_CATEGORIES, MAX_AMOUNT, MAX_LABEL_LENGTH, summary, sorted, months, check, csv, json, recent, categories });
+console.log({ ALLOWED_CATEGORIES, MAX_AMOUNT, MAX_LABEL_LENGTH, summary, sorted, months, weeks, transfers, check, csv, json, recent, categories });
+resetDemoState();
 ```
 
 ## License

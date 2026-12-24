@@ -153,6 +153,54 @@ jobs:
           if (found.length !== 1) throw new Error('filterTransactions search');
           if (formatDate('2026-08-01') !== 'Aug 1, 2026') throw new Error('formatDate');
           "
+      - name: Amount week transfer and reset helpers
+        run: |
+          node --input-type=module -e "
+          import {
+            filterTransactions,
+            groupTransactionsByWeek,
+            listTransfers,
+            loadState,
+            login,
+            resetDemoState,
+          } from './js/store.js';
+          const map = new Map();
+          globalThis.localStorage = {
+            getItem: (k) => (map.has(k) ? map.get(k) : null),
+            setItem: (k, v) => map.set(k, String(v)),
+            removeItem: (k) => map.delete(k),
+          };
+          const ranged = filterTransactions(
+            [
+              { date: '2026-08-01', label: 'Small', amount: 4 },
+              { date: '2026-08-02', label: 'Mid', amount: -25 },
+              { date: '2026-08-03', label: 'Large', amount: 80 },
+            ],
+            { amountMin: 10, amountMax: 50 },
+          );
+          if (ranged.length !== 1 || ranged[0].label !== 'Mid') throw new Error('amount range');
+          const weeks = groupTransactionsByWeek([
+            { date: '2026-08-03', amount: 10 },
+            { date: '2026-08-04', amount: -3 },
+            { date: 'bad', amount: 1 },
+          ]);
+          if (weeks.length !== 1 || weeks[0].count !== 2 || weeks[0].net !== 7) {
+            throw new Error('groupTransactionsByWeek');
+          }
+          const transfers = listTransfers([
+            { label: 'Note', amount: 1 },
+            { label: 'Pay', destination: 'AP-1', amount: -4 },
+          ]);
+          if (transfers.length !== 1 || transfers[0].destination !== 'AP-1') {
+            throw new Error('listTransfers');
+          }
+          const state = loadState();
+          login(state, 'demo', 'ledger123');
+          const reset = resetDemoState();
+          if (reset.session) throw new Error('resetDemoState session');
+          if (!reset.users || !reset.users.demo) throw new Error('resetDemoState users');
+          "
+
       - name: Unit tests
         run: node --test test/*.mjs
       - name: Required files
@@ -184,3 +232,7 @@ jobs:
           grep -q recentTransactions README.md
           grep -q exportTransactionsJson README.md
           grep -q formatDate README.md
+          grep -q amountMin README.md
+          grep -q groupTransactionsByWeek README.md
+          grep -q listTransfers README.md
+          grep -q resetDemoState README.md
