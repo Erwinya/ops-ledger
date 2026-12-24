@@ -352,9 +352,24 @@ export function transfer(state, { to, amount, note, date } = {}) {
   return result;
 }
 
+function parseAmountBound(value) {
+  if (value === "" || value === null || value === undefined) return null;
+  const amount = roundMoney(Number(value));
+  if (!Number.isFinite(amount) || amount < 0) return null;
+  return amount;
+}
+
 export function filterTransactions(
   transactions,
-  { query = "", type = "all", from = "", to = "", category = "" } = {},
+  {
+    query = "",
+    type = "all",
+    from = "",
+    to = "",
+    category = "",
+    amountMin = "",
+    amountMax = "",
+  } = {},
 ) {
   const q = String(query).trim().toLowerCase();
   let fromDate = isIsoDate(from) ? from : "";
@@ -363,6 +378,13 @@ export function filterTransactions(
     const swapped = fromDate;
     fromDate = toDate;
     toDate = swapped;
+  }
+  let minAmount = parseAmountBound(amountMin);
+  let maxAmount = parseAmountBound(amountMax);
+  if (minAmount !== null && maxAmount !== null && minAmount > maxAmount) {
+    const swapped = minAmount;
+    minAmount = maxAmount;
+    maxAmount = swapped;
   }
   const categoryFilter = normalizeCategory(category);
   const matchCategory = categoryFilter === null ? "" : categoryFilter;
@@ -373,6 +395,9 @@ export function filterTransactions(
     if (fromDate && tx.date < fromDate) return false;
     if (toDate && tx.date > toDate) return false;
     if (matchCategory && tx.category !== matchCategory) return false;
+    const absAmount = Math.abs(Number(tx.amount));
+    if (minAmount !== null && absAmount < minAmount) return false;
+    if (maxAmount !== null && absAmount > maxAmount) return false;
     if (q) {
       const haystack = [tx.label, tx.destination, tx.category]
         .map((value) => String(value ?? "").toLowerCase())
