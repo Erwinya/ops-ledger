@@ -16,7 +16,7 @@ import { escapeAttribute, escapeHtml, formatDate, formatMoney } from "./view.js"
 
 const app = document.getElementById("app");
 let state = loadState();
-let txFilters = { query: "", type: "all", from: "", to: "", category: "" };
+let txFilters = { query: "", type: "all", from: "", to: "", category: "", amountMin: "", amountMax: "" };
 
 function route() {
   const hash = location.hash.replace(/^#\/?/, "") || "dashboard";
@@ -170,7 +170,7 @@ function renderTransactions() {
     "transactions",
     `
     <h1>Transactions</h1>
-    <p class="lede">Newest activity first. Filter by text, type, category, or date.</p>
+    <p class="lede">Newest activity first. Filter by text, type, category, date, or amount.</p>
     <form class="filters" id="tx-filters">
       <label>Search<input name="query" value="${escapeAttribute(txFilters.query)}" placeholder="Description, destination, category…" /></label>
       <label>Type
@@ -193,6 +193,8 @@ function renderTransactions() {
       </label>
       <label>From<input name="from" type="date" value="${escapeAttribute(txFilters.from)}" /></label>
       <label>To<input name="to" type="date" value="${escapeAttribute(txFilters.to)}" /></label>
+      <label>Min amount<input name="amountMin" type="number" min="0" step="0.01" value="${escapeAttribute(txFilters.amountMin)}" /></label>
+      <label>Max amount<input name="amountMax" type="number" min="0" step="0.01" value="${escapeAttribute(txFilters.amountMax)}" /></label>
       <button class="btn subtle" type="submit">Apply</button>
     </form>
     ${
@@ -273,6 +275,8 @@ function bindCommon() {
       from: String(data.get("from") || ""),
       to: String(data.get("to") || ""),
       category: String(data.get("category") || ""),
+      amountMin: String(data.get("amountMin") || ""),
+      amountMax: String(data.get("amountMax") || ""),
     };
     route();
   });
