@@ -13,6 +13,7 @@ import {
   filterTransactions,
   findTransactionById,
   groupTransactionsByMonth,
+  groupTransactionsByWeek,
   importTransactionsFromCsv,
   listUsedCategories,
   loadState,
@@ -460,6 +461,24 @@ test("groupTransactionsByMonth rolls up credits and debits", () => {
   assert.equal(groups[0].net, 60);
   assert.equal(groups[1].month, "2026-09");
   assert.equal(groups[1].count, 1);
+});
+
+test("groupTransactionsByWeek rolls up ISO weeks and skips invalid dates", () => {
+  const groups = groupTransactionsByWeek([
+    { date: "2026-08-01", amount: 10 },
+    { date: "2026-08-03", amount: -4 },
+    { date: "2026-08-10", amount: 5 },
+    { date: "not-a-date", amount: 99 },
+    { date: "2026-02-30", amount: 8 },
+  ]);
+  assert.equal(groups.length, 3);
+  assert.equal(groups[0].week, "2026-W31");
+  assert.equal(groups[0].net, 10);
+  assert.equal(groups[1].week, "2026-W32");
+  assert.equal(groups[1].debitTotal, 4);
+  assert.equal(groups[2].week, "2026-W33");
+  assert.equal(groups[2].count, 1);
+  assert.deepEqual(groupTransactionsByWeek(null), []);
 });
 
 test("reconcileLedgerBalance detects matching and mismatched ledgers", () => {
