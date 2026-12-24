@@ -527,6 +527,47 @@ export function groupTransactionsByMonth(transactions) {
   return [...buckets.values()].sort((a, b) => (a.month < b.month ? -1 : 1));
 }
 
+function isoWeekId(isoDate) {
+  const date = new Date(`${isoDate}T00:00:00Z`);
+  const day = date.getUTCDay() || 7;
+  date.setUTCDate(date.getUTCDate() + 4 - day);
+  const yearStart = new Date(Date.UTC(date.getUTCFullYear(), 0, 1));
+  const week = Math.ceil(((date.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
+  return `${date.getUTCFullYear()}-W${String(week).padStart(2, "0")}`;
+}
+
+/** Group transactions into ISO week buckets (YYYY-Www) with credit/debit totals. */
+export function groupTransactionsByWeek(transactions) {
+  const buckets = new Map();
+  for (const tx of transactions || []) {
+    if (!tx || typeof tx.date !== "string" || !isIsoDate(tx.date)) continue;
+    const week = isoWeekId(tx.date);
+    if (!buckets.has(week)) {
+      buckets.set(week, {
+        week,
+        credits: 0,
+        debits: 0,
+        creditTotal: 0,
+        debitTotal: 0,
+        count: 0,
+        net: 0,
+      });
+    }
+    const bucket = buckets.get(week);
+    const amount = Number.isFinite(tx.amount) ? tx.amount : 0;
+    bucket.count += 1;
+    bucket.net = roundMoney(bucket.net + amount);
+    if (amount >= 0) {
+      bucket.credits += 1;
+      bucket.creditTotal = roundMoney(bucket.creditTotal + amount);
+    } else {
+      bucket.debits += 1;
+      bucket.debitTotal = roundMoney(bucket.debitTotal + Math.abs(amount));
+    }
+  }
+  return [...buckets.values()].sort((a, b) => (a.week < b.week ? -1 : 1));
+}
+
 /**
  * Compare posted transaction totals against the stated ledger balance.
  * Returns ok when opening + net equals the current balance.
